@@ -1,0 +1,130 @@
+# Java SDK example: requirements ledger
+
+This ledger records SDK support, implementation references, evidence, and status for the Java SDK example against
+the generic [requirements map](../../../docs/requirements-map.md). Requirement IDs, obligations, and sources are
+defined there; this file only tracks how this example addresses them.
+
+Baseline: signaling `v1.0-RC4`, Java SDK `v1.2.1`, TCK `v1.3.3`, profiles commit
+`cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` (see the
+[shared baseline](../../../AGENTS.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
+Java SDK support has only been inspected for the entries below. TCK coverage has **not** been assessed.
+This ledger does not establish full compatibility or conformance against that baseline.
+
+The example implements synthetic finite HTTP push and pull in both roles, with static unprotected endpoints.
+Suspension/resumption backend behavior is excluded from this example, not waived as a normative obligation.
+
+## Ledger
+
+Requirements in the map without a row below inherit these defaults:
+
+| Field          | Current value                                                                                            |
+|----------------|----------------------------------------------------------------------------------------------------------|
+| Source version | `v1.0-RC4`; external dependencies are called out separately.                                             |
+| SDK support    | **Unresolved**: inspect the pinned Java SDK and cite classes, methods, or documentation.                 |
+| Implementation | **Not mapped**: no implementation reference has been recorded for this example.                          |
+| Evidence       | **Unmapped**: no TCK scenario, local test, or result has been linked. Suggested checks are not evidence. |
+| Status         | **Unresolved**: neither implementation nor verification has been established.                           |
+
+Add one row per requirement as it is investigated. Shared defaults avoid repeating unknown values; they must not be
+read as SDK support or test-coverage findings.
+
+| Requirement ID | SDK support and pinned reference | Implementation reference | TCK/local test and result reference | Status     |
+|----------------|----------------------------------|--------------------------|-------------------------------------|------------|
+| DPS-CON-001 | Partial: SDK [DataFlow](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlow.java) provides push/pull classification and DataAddress storage; HTTP work is application-owned. | `examples/java-sdk`: `OnPrepareAction`, `OnStartAction`, `OnStartedAction`, SDK-independent `BackendService`, `TransferController` (stand-in backend). | `OnPrepareActionTest`, `OnStartActionTest`, `OnStartedActionTest` isolate role-specific work and addresses; `BackendIntegrationTest` checks POST/GET; `TransferIntegrationTest` checks two-peer acceptance and the received stand-in body as parsed JSON. TCK unmapped. | Implemented but unverified |
+| DPS-CON-002 | Application-owned: the SDK does not determine when synthetic bytes have finished transferring. | `BackendService` uses one worker, sends fixed finite bytes and consumes the entire HTTP response before reporting success. Job acceptance is not finite completion. | `BackendIntegrationTest.transfersUseExpectedRequestAndWaitForEntireResponse` gates the response tail; truncated/non-2xx tests report errors. `TransferIntegrationTest` verifies the received push body and the pull body downloaded through EOF (compared as parsed JSON) plus both peers' completion. No non-finite backend, stalled-body timeout, or TCK evidence. | Implemented but unverified |
+| DPS-STM-005 | Partial: SDK [Dataplane](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/Dataplane.java) saves STARTED after synchronous actions and notification states after callback HTTP success; application owns event ordering. | SDK default in-memory stores only. A short sleep before backend HTTP simulates work, NOT persistence/response ordering. Completion can race STARTED saving and whole lifecycle commands; no coordination is implemented. | Tests check synchronous responses and callback payloads, not lifecycle timing or concurrent state safety. Serialized demo jobs do not serialize whole SDK commands. TCK unmapped. | Unresolved |
+| DPS-SEQ-005 | Partial: SDK `Dataplane.notifyCompleted` reports to the registered control plane; DSP sequencing remains control-plane-owned. No remote-DSP-processing acknowledgment API exists. | Main wires backend completion directly to SDK notification for push provider / pull consumer. Sleep does not guarantee STARTED arrives before completion. No production control-plane sequencing solution is implemented. | `TransferIntegrationTest` uses a serialized test-only CP relay and acceptance latch to complete both peers. This is not DSP sequencing, EDC integration, or production ordering evidence. TCK unmapped. | Unresolved |
+| DPS-API-002 | Partial: SDK [Jakarta controller](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneSignalingApiController.java) supports 202/PREPARING but omits required Location. | No asynchronous preparation mode in this example; optional async demo machinery removed. Directly registered SDK controller remains unmodified; SDK Location gap is not fixed. | No current asynchronous preparation/Location evidence. Synchronous alternative is covered under DPS-API-003. TCK unmapped. | Not implemented |
+| DPS-API-003 | Partial: SDK `Dataplane.prepare` saves PREPARED and constructs status; SDK Jakarta controller returns HTTP 200. Application supplies sink address for push and no backend work for pull. | `OnPrepareAction(backend)`, directly registered SDK prepare endpoint; no outgoing transfer jobs. | `OnPrepareActionTest` verifies no submission and addresses; `OAuthIntegrationTest` and `TransferIntegrationTest` check HTTP 200/PREPARED, context-aware push sink and absent pull address. TCK unmapped. | Implemented but unverified |
+| DPS-API-006 | Partial: SDK [OnStart](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/logic/OnStart.java) supports STARTING and later `notifyStarted`; SDK Jakarta controller returns 202 but omits required Location. | No asynchronous startup mode in this example. Backend queue is execution of an established running transfer, not unfinished setup. SDK/controller unmodified. | No current STARTING/Location evidence; both profiles use synchronous DPS-API-007 instead. TCK unmapped. | Not implemented |
+| DPS-API-007 | Partial: SDK `Dataplane.start` transitions an unchanged initial state to STARTED after successful action, saves it and returns status; controller returns HTTP 200. | `OnStartAction` accepts push execution synchronously or returns the static pull source without an outgoing job. Neither needs a started callback. | `OnStartActionTest` verifies exact push jobs and no pull job; `OAuthIntegrationTest` and `TransferIntegrationTest` check HTTP 200/STARTED and saved source/destination addresses. Test-only gates do not verify production timing guarantees. TCK unmapped. | Implemented but unverified |
+| DPS-API-010 | Application-owned: SDK `Dataplane.start` copies any supplied `dataAddress` into the flow and does not reject it; SDK 1.2.1's `ExceptionMapper` returns JAX-RS `WebApplicationException`s unchanged. | `OnStartAction` returns `BadRequestException` (HTTP 400) for a pull start carrying a DataAddress; see `InvalidRequest`. | `OnStartActionTest` (supplied addresses rejected, no work); `SignalingStatusIntegrationTest` (HTTP 400, flow not persisted). No TCK scenario sends a pull start with an address. | Implemented but unverified |
+| DPS-API-011 | Partial: SDK `Dataplane.started` sets the notification's address, runs `OnStarted`, transitions to STARTED and saves; controller returns HTTP 200. | `OnStartedAction` acknowledges push, submits a pull job for a valid address, and accepts a pull notification without address while the backend reports the transfer as failed (`BackendService.submitFailure`). An invalid supplied address returns HTTP 400. | `OnStartedActionTest`; `SignalingStatusIntegrationTest` (200 then TERMINATED via `errored`; 400 keeps PREPARED). TCK `DP_C_PULL` 01-01, 01-02 and `DP_C_PUSH` 01-01, 01-02 passed (2026-11-30); `DP_C_PULL` 03-01 expects completion without address (see TCK note). | Implemented but unverified |
+| DPS-API-013 | Application-owned: the SDK does not validate notification addresses. | Pull: `dataAddress` optional, as above. Push: a supplied address is ignored rather than rejected, because the specification names no rejection code. | `OnStartedActionTest` (push does not validate or submit). | Implemented but unverified |
+| DPS-CB-002 | Partial: SDK `Dataplane.notifyPrepared(id, OnPrepare)` supports asynchronous preparation callbacks. | Not used: preparation is synchronous; optional asynchronous demo removed. | No current prepared-callback evidence; tests assert no prepared callbacks for synchronous preparation. TCK unmapped. | Not implemented |
+| DPS-CB-003 | Partial: SDK `Dataplane.notifyStarted(id, OnStart)` supports asynchronous startup callbacks; callback success is not a remote DSP-processing acknowledgment. | Not used: both provider profiles finish startup synchronously, with separate queued transfer execution for push. | No current started-callback evidence; tests assert no started callbacks for synchronous startup. TCK unmapped. | Not implemented |
+| DPS-CB-004 | Partial: SDK `Dataplane.notifyCompleted` serializes and sends completion; application owns finite-transfer timing; Q-03 remains unresolved upstream. | `DataplaneApplication` wires backend success after HTTP to `notifyCompleted`, errors to `notifyErrored`. Transfer/callback failures are logged; a failed completion report attempts an error report unless interrupted. No persistence or response-order guarantee. | `OAuthIntegrationTest.realPeerClientCredentialsAuthenticateTerminalCallbacks` verifies correlation and authenticated success/error callbacks; `TransferIntegrationTest` relays completion/termination to both peers. `BackendIntegrationTest` checks listener-failure recovery and draining shutdown, not Main's callback-failure handling or stalled shutdown. Production sequencing and TCK remain unverified. | Implemented but unverified |
+| DPS-MSG-001 | Application/deployment-owned: SDK does not enforce HTTPS. | Existing HTTP signaling default retained with startup warning. `OAuthConfiguration` requires HTTPS for OAuth URLs except warned explicit loopback HTTP. No TLS deployment added. | Local OAuth tests exercise URI validation and HTTP fixtures, not signaling HTTPS. TCK unmapped. | Not implemented |
+| DPS-REG-009 | Partial: SDK [AuthorizationProfile](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/AuthorizationProfile.java) stores profile fields; `Dataplane.Builder.authorizationProfile` advertises local registration metadata. | Main supplies explicit `oauth2_client_credentials` profile via `OAuthConfiguration`, no production mock or missing-config fallback. | `OAuthIntegrationTest` configuration cases check missing/blank/invalid fields; `registrationAdvertisesLocalMetadataNotPeerCredentials` asserts `registerOn` PUT contains local profile. Q-06 is not generally resolved. TCK unmapped. | Implemented but unverified |
+| DPS-REG-017 | Partial: SDK `registerControlPlane` accepts the supported type, but does not require/validate all peer fields; callbacks read peer profile credentials. | Direct SDK registration controller unchanged. Operator must register peer token endpoint/credentials separately; inbound trust is constructor configuration, not dynamically derived from peer `jwksUri`. | `OAuthIntegrationTest.realPeerClientCredentialsAuthenticateTerminalCallbacks` asserts real token POST, form encoding, peer credentials and callback Bearer JWT. `TransferIntegrationTest` verifies peer CP identity/callback routing. No complete peer-input validation or callback-failure evidence. TCK unmapped. | Implemented but unverified |
+
+Use SDK support values `Handled`, `Partial`, `Application-owned`, or `Unresolved`. Use status values `Unresolved`,
+`Not implemented`, `Implemented but unverified`, or `Verified against the pinned baseline`. A verified entry needs
+evidence appropriate to the obligation, not merely a passing build.
+
+## Limitations and validation notes
+
+This is an instructional synthetic fixture, not a conformance implementation. The one-worker backend's short sleep
+is illustrative simulation, not a protocol guarantee or conformance solution. SDK default in-memory stores are not
+thread-safe and do not serialize whole lifecycle commands. Only serialized demo jobs/sessions are intended; even
+the initiating command can race its callback. Static unprotected endpoints do not implement suspension, production
+security, or per-flow lifecycle control. Current acceptance gates and CP relays exist only in test fixtures,
+not production coordination.
+
+Local testing-refactor validation (2026-11-26): original `clean build syntheticTest` and final
+Gradle 9.5.1 `clean build test` passed on Eclipse Temurin 23.0.2 with Java 21 compilation target.
+JUnit XML and HTML reports are generated under `examples/java-sdk/build/test-results/test`
+and `examples/java-sdk/build/reports/tests/test` (removed by `clean`).
+Logged non-2xx transfer failures are deliberate negative tests. Evidence covers only the routes, addresses,
+synchronous acceptance, successful HTTP/completion and non-2xx/error callbacks described above, not timing guarantees.
+The pinned TCK and an EDC/DSP integration were not exercised; no full DPS conformance is claimed.
+OAuth evidence and remaining limitations are recorded separately in the OAuth section below.
+
+TCK setup (2026-11-27, moved to Docker Compose 2026-11-30): `examples/java-sdk/tck/run-tck.sh` runs the example,
+a mock OAuth server and `eclipsedataspacetck/dps-tck-runtime:1.3.3` in Docker Compose, using the shared
+[`tck`](../../../tck/README.md) setup. All 28 pinned data-plane scenarios run without exclusions (including async and
+HTTP-pull variants), and the script fails unless all pass.
+
+TCK run (2026-11-30, local mock OAuth server, synthetic data): **8/28 passed** (`DP_P_PULL` 01-01, 01-02;
+`DP_C_PULL` 01-01, 01-02; `DP_C_PUSH` 01-01, 01-02, 03-01; `DP_C_HTTP_PULL` 01-01). An earlier run the same day
+passed 6/28, before pull started notifications without DataAddress were accepted. Failure causes are listed in the
+[example README](../README.md#recorded-tck-result): asynchronous prepare/start (DPS-API-002/006), suspension
+(DPS-API-016/018), `DP_C_PULL` 03-01 expecting a completed pull without any source address (conflicts with the
+example's choice to fail such transfers; unresolved), the TCK's push endpointType vs. the HTTP profile
+(unresolved), and HTTP-profile token renewal. Apart from DPS-API-011, per-requirement
+mapping of passed scenarios has not been done, so no ledger status is promoted.
+The 8/28 result was reproduced with the Compose setup and with a SUT outside Compose.
+Reports: `examples/java-sdk/build/reports/tck/summary.txt`, `tck-output.log` and the other services' logs.
+
+## Selected OAuth profile (DPS-OAUTH-*)
+
+Obligations are defined in section 7.3 of the [requirements map](../../../docs/requirements-map.md); the summaries
+below restate them only as context for this example's findings. DPS-OAUTH-005 (required claims) and DPS-OAUTH-006
+(`jti` replay detection) are covered by the paragraph following the table.
+Other profile rules and TCK
+coverage remain unmapped. Relevant SDK reference:
+[`Oauth2ClientCredentialsAuthorization`, v1.2.1](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
+All entries below are **Implemented but unverified** against the full pinned baseline,
+with partial local evidence only and TCK unmapped.
+
+| Requirement ID | Obligation and applicability | SDK support / implementation | Local evidence and remaining limitations |
+| --- | --- | --- | --- |
+| DPS-OAUTH-001 | Selected OAuth authorization object requires `type=oauth2_client_credentials`, `tokenEndpoint`, `clientId`, `clientSecret`; `jwksUri` is optional profile metadata. Applies to both registration directions. | Partial: SDK profile stores fields. `OAuthConfiguration` requires explicit local fields and both inbound/advertised JWKS URIs as a demo policy; Main registers SDK OAuth and advertises local profile. Peer profile is separately operator-supplied. | `OAuthIntegrationTest.failsFastForRequiredConfiguration`, `failsFastForInvalidEndpoint`, `acceptsHttpsAndExplicitLoopbackHttp` and `registrationAdvertisesLocalMetadataNotPeerCredentials` verify required local fields, URI validation and metadata direction. Profile JWKS optionality is not overridden normatively; no automatic peer JWKS binding or complete peer validation. |
+| DPS-OAUTH-002 | If keys are supplied, receiving party MUST verify JWT signature using the matching `kid` key (without `kid`, MAY try keys). Applies to incoming CP tokens. | Partial: SDK/Nimbus verifies against configured inbound JWKS; not the advertised local JWKS. | `OAuthIntegrationTest.sdkRejectsInvalidInboundAuthorizationWithoutPersistingFlow` uses local JWKS and RSA-signed JWTs, rejecting wrong signature with matching `kid`, unsigned and malformed tokens. Missing-`kid`, rotation and multi-key coverage absent. |
+| DPS-OAUTH-003 | JWT `sub` MUST identify issuing plane: CP token equals `controlplaneId`; DP token equals `dataplaneId`. | Partial: SDK extracts `sub`; prepare/start resolve that registered CP and save its ID. Provider owns correct plane identity mapping; callback token comes from peer token endpoint. | `OAuthIntegrationTest.signedJwksSubjectSelectsRegisteredControlPlane` succeeds for the registered CP; rejection cases cover missing subject and valid unknown CP with HTTP 401/no flow. `realPeerClientCredentialsAuthenticateTerminalCallbacks` verifies JWT signature, DP subject and CP audience. `TransferIntegrationTest` verifies both peers' CP identity and authenticated relays. No service-account ID-to-plane-ID rewrite. |
+| DPS-OAUTH-004 | Receiving parties MUST reject expired tokens. Applies to incoming JWTs. | Partial: Nimbus default temporal verification checks present `exp` with default clock skew; SDK does not require `exp` presence. | `OAuthIntegrationTest.sdkRejectsInvalidInboundAuthorizationWithoutPersistingFlow` rejects signed tokens expired beyond skew on prepare/start. Missing expiration is not enforced; exact skew boundary not tested. |
+
+The profile also requires `iss`, `aud`, `iat` and `exp`, and SHOULD include `jti` with replay
+detection. SDK 1.2.1 has no explicit expected issuer/audience/required issued-at/expiration
+or replay policy; the user accepts these gaps for now. Main adds no claim validator.
+Only SDK prepare/start authenticate; tests explicitly show status/completed without a
+header still succeed. `OAuthIntegrationTest.sdkCurrentlyAcceptsNonBearerPrefixWhenJwtRemainsIntact`
+shows that SDK 1.2.1 strips seven characters without validating the Bearer scheme.
+Other lifecycle and registration/deletion routes are unprotected.
+SDK `registerOn` sends bootstrap PUT without Authorization; callback token failures can
+be ignored when constructing the HTTP request, potentially sending an unauthenticated
+callback. Token HTTP status and `token_type` are not validated. These are documented
+limitations, not production security or verified protocol behavior.
+
+Local testing-refactor validation (2026-11-26): original `clean build syntheticTest` and final
+Gradle 9.5.1 `clean build test` passed with Temurin 23.0.2 / Java 21 target:
+339 cases, zero failures/errors/skips (208 isolated action unit cases, 100 OAuth,
+27 backend, 4 two-peer transfer integration cases). XML/HTML result locations are in the validation notes above.
+JUnit BOM/Jupiter 5.11.4, Platform launcher 1.11.4 and Mockito 5.14.2 are test-only
+dependencies; Mockito isolates the final backend without production interface changes.
+Tests use JDK HttpServer/Nimbus, generated in-memory keys/credentials, real SDK OAuth
+and direct SDK controllers, without external provider deployment. The optional backend
+response-handler constructor observes consumer download bytes in tests; existing constructors
+still consume/discard complete responses. `OnCompletedActionTest` and `OnTerminateActionTest`
+verify only the current no-op actions, not suspension or backend cancellation.
+No TCK, provider integration or complete claims/security conformance was exercised.

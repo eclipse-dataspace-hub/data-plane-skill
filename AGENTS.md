@@ -1,0 +1,219 @@
+# Agent Development Guide
+
+## Purpose
+
+This repository provides an agent-friendly development package for implementing data planes that conform to the
+Eclipse Dataplane Signaling specification.
+
+It is not a control-plane implementation project. Production control-plane functionality belongs to
+Eclipse Dataspace Components (EDC).
+
+## Project status
+
+This package is being bootstrapped. Instructions marked [TODO] are unresolved, not working configuration.
+
+Do not invent versions, commands, SDK capabilities, or protocol requirements. If an unresolved detail blocks
+implementation, identify the blocker and ask for clarification.
+
+## Authoritative sources
+
+- Signaling specification: https://github.com/eclipse-dataplane-signaling/dataplane-signaling
+- Signaling profiles: https://github.com/eclipse-dataplane-signaling/profiles
+- Signaling Technology Compatibility Kit (TCK): https://github.com/eclipse-dataspacetck/dps-tck
+- SDKs and components, see [examples/README.md](examples/README.md) for the pinned versions:
+  - Java SDK: https://github.com/eclipse-dataplane-core/dataplane-sdk-java
+  - Rust SDK: https://github.com/eclipse-dataplane-core/dataplane-sdk-rust
+  - Siglet: https://github.com/eclipse-dataplane-core/siglet
+
+Use the pinned sources below for implementation decisions. Treat examples and local guidance as explanatory, not as
+replacements for normative requirements.
+
+If local guidance conflicts with the pinned specification, report the conflict rather than silently choosing a
+different behavior.
+
+## Shared baseline
+
+Every integration approach targets the same protocol baseline:
+
+- Specification version or commit: `v1.0-RC4`
+- User-approved profiles commit: `cec9098523cdb1e955d848aa299e6b0d26bb57bb`,
+  [specifications](https://github.com/eclipse-dataplane-signaling/profiles/tree/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications);
+  selected authorization profile: `oauth2_client_credentials`.
+- TCK version or commit: `v1.3.3`
+- Supported development platforms: Linux, macOS
+
+The SDK or component version, implementation language, and toolchain are specific to each integration approach and
+are pinned in [examples/README.md](examples/README.md). An SDK or component version must be compatible with the shared
+baseline. Do not independently upgrade any pinned component without approval. An approach whose version is still
+marked [TODO] has no approved version: report this as a blocker before implementing against it.
+
+## Choosing an integration approach
+
+Supported approaches are SDK-based (Java SDK, Rust SDK) and a pre-built signaling component where only the data path is
+implemented (Siglet). Before implementing, evaluate them against the requirements of the transfer at hand using the
+criteria in [examples/README.md](examples/README.md#choosing-an-approach), and record the decision and its rationale.
+If the transfer requirements are insufficient to decide, ask for clarification.
+
+## Scope and responsibilities
+
+### In scope
+
+- Data-plane-side signaling behavior.
+- Integration with a concrete data-transfer backend.
+- Configuration and operational error reporting.
+- Tests and conformance evidence.
+- Development fixtures needed to exercise the data plane.
+
+### Out of scope
+
+- Production control-plane implementation.
+- Unrelated EDC functionality.
+- Unsupported protocol extensions.
+- Changes to upstream specifications or TCK expectations to accommodate implementation defects.
+
+A development simulator or fixture may stand in for a control plane, but must not be presented as a production
+implementation.
+
+## Repository navigation
+
+Current entry points:
+
+- `AGENTS.md`: agent instructions.
+- `README.md`: human-oriented introduction and repository overview.
+- `examples/README.md`: integration approaches, selection criteria, and per-example pinned versions and status.
+- `examples/java-sdk/README.md`: the Java SDK example's architecture, commands, configuration, TCK execution, and
+  limitations.
+- `docs/requirements-map.md`: implementation-independent specification obligations and source links.
+- `docs/stand-in-backend.md`: the synthetic HTTP backend shared by all examples as a stand-in for a real transfer
+  technology.
+- `examples/java-sdk/docs/requirements-ledger.md`: the Java SDK example's SDK support, implementation, and evidence
+  tracking against the requirements map.
+- `tck/README.md`: the shared Docker Compose setup for running the pinned TCK, and how to add it to an implementation.
+
+[TODO]: Add links to architecture guidance as it is created. Do not assume
+planned files already exist.
+
+## Specification implementation guidance
+
+Use a requirements map to navigate from the pinned specification to the obligations a data plane must meet, and a
+per-implementation ledger to track SDK support, application code, and conformance evidence against those obligations.
+The map is an implementation aid, not a replacement specification.
+
+The requirements map is in [docs/requirements-map.md](docs/requirements-map.md). It contains only spec-derived
+information and must not reference any specific implementation or example. Review its unresolved issues before
+implementing affected behavior.
+
+### Requirements map structure
+
+Record one independently verifiable obligation per entry using the following fields:
+
+| Field          | Content                                                                                           |
+|----------------|---------------------------------------------------------------------------------------------------|
+| Requirement ID | Stable local identifier, separate from upstream section numbering.                                |
+| Source         | Specification version, section, and link to the pinned source.                                    |
+| Obligation     | Concise description preserving normative terms such as MUST, SHOULD, and MAY.                     |
+| Applicability  | Data-plane responsibility and any conditions; justify exclusions.                                 |
+
+### Implementation ledger structure
+
+Each implementation keeps its own ledger, keyed by requirement ID, with the following fields:
+
+| Field          | Content                                                                                           |
+|----------------|---------------------------------------------------------------------------------------------------|
+| SDK support    | Handled, partial, application-owned, or unresolved, with references to the pinned SDK or component. |
+| Implementation | Relevant classes or methods; mark missing implementation explicitly.                              |
+| Evidence       | Applicable TCK scenario and/or local test, with result references when available.                 |
+| Status         | Unresolved, not implemented, implemented but unverified, or verified against the pinned baseline. |
+
+### Coverage and navigation
+
+Organize entries by the following topics where applicable to the pinned specification:
+
+- Data-plane endpoints, operations, and request/response payloads.
+- Interaction sequences, lifecycle states, and permitted transitions.
+- Error responses and behavior for invalid or unexpected requests.
+- Transfer initiation, suspension, resumption, and termination where specified.
+- Security and authorization obligations defined by the protocol.
+
+Include data-plane obligations arising from outbound interactions, not only incoming API requests. Describe
+control-plane behavior only as context needed to understand those obligations; do not turn it into implementation scope.
+
+### Mapping rules
+
+- Read the normative text and its referenced definitions before summarizing an obligation.
+- Keep normative requirements, informative examples, and local recommendations clearly distinguishable.
+- Confirm SDK or component support against its pinned source or documentation; do not infer support from names alone.
+- Record partial SDK or component support explicitly, including the behavior the application must still supply.
+- Map tests to the obligations they actually exercise. A named scenario or passing suite alone is not sufficient evidence.
+- Mark TCK coverage gaps explicitly and identify additional local tests or other evidence needed.
+- Record ambiguities and justified applicability decisions rather than silently omitting requirements.
+- Update affected entries when implementation, evidence, or the approved baseline changes.
+
+## Implementation principles
+
+- Inspect the existing code and the pinned SDK or component before adding functionality.
+- Prefer supported SDK or component functionality over duplicate protocol logic.
+- Explicitly identify behavior that remains application-owned.
+- Separate signaling integration from backend-specific transfer logic.
+- Preserve protocol-defined lifecycle, payload, and error semantics.
+- Do not infer normative requirements solely from examples or passing tests.
+- Keep changes focused; preserve unrelated user changes.
+- Surface errors explicitly. Do not hide failures behind success responses.
+- Never commit credentials, tokens, or sensitive transfer data.
+- Use local fixtures and synthetic data for development.
+
+## Development workflow
+
+1. Choose the integration approach and confirm its pinned version (see "Choosing an integration approach").
+2. Identify the relevant requirements in the pinned specification.
+3. Determine which requirements the SDK or component handles and which the application must implement.
+4. Inspect relevant code, tests, and existing implementation patterns, starting with the approach's example.
+5. Implement the smallest complete change.
+6. Add or update tests for affected application-owned behavior.
+7. Run the applicable build, tests, and conformance scenarios.
+8. Update directly affected documentation and requirement mappings.
+
+When a requirement is ambiguous, document the uncertainty and seek clarification instead of inventing protocol behavior.
+
+## Commands
+
+Commands are specific to each integration approach and documented in its example. Run them from the example's
+directory, not the repository root.
+
+- Java SDK (`examples/java-sdk`): build `./gradlew build`; unit and integration tests `./gradlew test`; conformance
+  `./tck/run-tck.sh` (requires Docker with Compose; runs the example, a mock OAuth server and the TCK in Docker
+  Compose, and removes the environment). It runs the full pinned data-plane suite without exclusions, writes a
+  per-scenario summary to `build/reports/tck/summary.txt`, and is not part of ordinary builds. Its last recorded run
+  passed 8 of 28 scenarios; see `examples/java-sdk/README.md` for the documented gaps, running against a SUT outside
+  Compose, and cleanup.
+- New implementations: run the TCK through the shared setup in `tck/` by adding an implementation-specific Compose
+  file with the SUT and a `setup` service; see `tck/README.md`.
+- Rust SDK and Siglet: [TODO] until their examples are pinned and assessed.
+
+Do not describe commands as available until they are implemented.
+
+## Conformance and evidence
+
+- Use the pinned TCK and document applicable scenarios.
+- Never weaken assertions, skip applicable scenarios, or modify expected outcomes merely to obtain a passing result.
+- Distinguish implementation failures from environment or dependency failures.
+- Record normative requirements not covered by the selected TCK and provide additional evidence where needed.
+- Report conformance against the specific baseline and scenarios exercised. A TCK pass is not proof of every requirement
+  or production readiness.
+- Preserve useful results and logs without exposing sensitive information.
+
+[TODO]: Define result locations and the requirements-to-evidence mapping.
+
+## Definition of done
+
+A change is complete when:
+
+- The requested behavior is implemented, not stubbed.
+- Relevant normative requirements have been addressed.
+- The build and applicable tests succeed.
+- Applicable conformance scenarios succeed, or blockers are explicitly reported without claiming completion.
+- Directly affected documentation remains accurate.
+- No unrelated changes or sensitive data are included.
+
+In the final handoff, summarize the meaningful change and state any
+remaining limitations or blockers.
