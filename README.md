@@ -21,6 +21,7 @@ It is not a control-plane implementation; production control-plane functionality
 | [`examples/README.md`](examples/README.md) | Integration approaches (Java SDK, Rust SDK, Siglet), criteria for choosing one, and per-example versions and status. |
 | [`examples/java-sdk`](examples/java-sdk/README.md) | Reference data plane built with the Java SDK, including unit/integration tests and a Docker Compose TCK setup. |
 | [`examples/java-sdk/docs/requirements-ledger.md`](examples/java-sdk/docs/requirements-ledger.md) | How the Java example addresses the requirements map: SDK support, implementation, evidence, and status. |
+| [`examples/siglet-file-sharing`](examples/siglet-file-sharing/README.md) | Example of a Siglet-based data path, referencing the external file sharing app and its JAD deployment, with a Docker Compose TCK run of the pinned Siglet image. |
 | [`tck/README.md`](tck/README.md) | Shared Docker Compose setup for running the pinned TCK against any implementation, and how to add it. |
 
 ## Pinned baseline
@@ -30,7 +31,7 @@ All integration approaches share this protocol baseline:
 | Component | Version |
 | --- | --- |
 | [Signaling specification](https://github.com/eclipse-dataplane-signaling/dataplane-signaling) | `v1.0-RC4` |
-| [Signaling profiles](https://github.com/eclipse-dataplane-signaling/profiles) | commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb`; authorization profile `oauth2_client_credentials` |
+| [Signaling profiles](https://github.com/eclipse-dataplane-signaling/profiles) | commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb`; authorization profiles are optional and chosen per implementation (see [`examples/README.md`](examples/README.md)) |
 | [DPS TCK](https://github.com/eclipse-dataspacetck/dps-tck) | `v1.3.3` |
 | Development platforms | Linux, macOS |
 

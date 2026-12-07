@@ -37,10 +37,16 @@ Every integration approach targets the same protocol baseline:
 
 - Specification version or commit: `v1.0-RC4`
 - User-approved profiles commit: `cec9098523cdb1e955d848aa299e6b0d26bb57bb`,
-  [specifications](https://github.com/eclipse-dataplane-signaling/profiles/tree/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications);
-  selected authorization profile: `oauth2_client_credentials`.
+  [specifications](https://github.com/eclipse-dataplane-signaling/profiles/tree/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications).
 - TCK version or commit: `v1.3.3`
 - Supported development platforms: Linux, macOS
+
+Authorization profiles are optional: the profiles document says implementations SHOULD use one of its profiles, not
+that they must. The authorization profile is therefore chosen per implementation and recorded with its example in
+[examples/README.md](examples/README.md). The Java SDK example uses `oauth2_client_credentials`, a commonly used
+profile, which is also the profile mapped in the requirements map. Other implementations may use another profile or
+a component-specific scheme; they do not need to satisfy `oauth2_client_credentials` in addition. The pinned TCK
+contains no authorization-profile scenarios: it sends one configured `Authorization` header to the data plane.
 
 The SDK or component version, implementation language, and toolchain are specific to each integration approach and
 are pinned in [examples/README.md](examples/README.md). An SDK or component version must be compatible with the shared
@@ -88,6 +94,9 @@ Current entry points:
   technology.
 - `examples/java-sdk/docs/requirements-ledger.md`: the Java SDK example's SDK support, implementation, and evidence
   tracking against the requirements map.
+- `examples/siglet-file-sharing/README.md`: Siglet example referencing the external file sharing app; integration
+  guide for a Siglet data path and a TCK run of the pinned Siglet image. Its ledger is
+  `examples/siglet-file-sharing/docs/requirements-ledger.md`.
 - `tck/README.md`: the shared Docker Compose setup for running the pinned TCK, and how to add it to an implementation.
 
 [TODO]: Add links to architecture guidance as it is created. Do not assume
@@ -188,7 +197,11 @@ directory, not the repository root.
   Compose, and cleanup.
 - New implementations: run the TCK through the shared setup in `tck/` by adding an implementation-specific Compose
   file with the SUT and a `setup` service; see `tck/README.md`.
-- Rust SDK and Siglet: [TODO] until their examples are pinned and assessed.
+- Siglet (`examples/siglet-file-sharing`): no local build; build and deployment of the file sharing app are
+  described in the pinned remote repositories linked from its README. Conformance `./tck/run-tck.sh` (requires Docker
+  with Compose) runs the full pinned suite against the unmodified Siglet image with a dev-mode Vault and a mock OAuth
+  server. Its last recorded run passed 9 of 28 scenarios; see `examples/siglet-file-sharing/README.md`.
+- Rust SDK: [TODO] until its example is pinned and assessed.
 
 Do not describe commands as available until they are implemented.
 

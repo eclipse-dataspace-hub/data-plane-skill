@@ -119,6 +119,8 @@ component does not report completion itself, the example documents which part do
 ## Conformance of examples
 
 Each example records in its README where it deviates from this document, and why. Deviations are limitations to fix,
-not alternative conventions.
+not alternative conventions. Examples that only reference externally maintained code, such as the
+[Siglet example](../examples/siglet-file-sharing/README.md), use that code's own backend; they record this as a
+deviation too.
 
 [http-profile]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md

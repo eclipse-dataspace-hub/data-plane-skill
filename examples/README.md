@@ -28,8 +28,9 @@ guessing. Consider in particular:
 - **Transfer types and lifecycle.** Required roles (provider, consumer), push and/or pull, finite or non-finite data,
   asynchronous preparation/startup, completion reporting, suspension/resumption, and termination behavior.
 - **Language and runtime.** Fit with the transfer technology's client libraries, team skills, and deployment platform.
-- **Security model.** The selected authorization profile for signaling, and how access to the data path is
-  authorized.
+- **Security model.** The authorization profile for signaling, and how access to the data path is authorized.
+  Profiles are optional and chosen per implementation; an approach that uses a different profile or scheme than an
+  example is not deficient for that reason.
 - **Operational dependencies.** Persistence, key management, and other infrastructure the approach requires.
 - **Coverage and evidence.** Which requirement-map obligations the SDK or component handles, which remain
   application-owned, and whether a TCK setup exists. Check the pinned source; do not infer support from names.
@@ -47,6 +48,7 @@ component supports.
 | Location | Local: [`java-sdk`](java-sdk/README.md); ledger: [`java-sdk/docs/requirements-ledger.md`](java-sdk/docs/requirements-ledger.md) |
 | SDK | [dataplane-sdk-java](https://github.com/eclipse-dataplane-core/dataplane-sdk-java), `v1.2.1` |
 | Toolchain | Java 21 or higher, Eclipse Temurin distribution, Gradle 9.5.1 or higher (wrapper included) |
+| Signaling authorization | [`oauth2_client_credentials`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant) profile, chosen as a commonly used profile; mapped in the [requirements map](../docs/requirements-map.md#73-authorization-profile-oauth-2-client-credentials) |
 | Stand-in backend | HTTP push and pull, both roles; follows the shared definition except HTTPS ([development-only deviation](java-sdk/README.md#deviations-from-the-stand-in-backend)) |
 | Conformance | `./tck/run-tck.sh` with the [shared TCK setup](../tck/README.md); 8 of 28 scenarios pass ([gaps](java-sdk/README.md#recorded-tck-result)) |
 
@@ -65,6 +67,7 @@ Notes:
 | Location | External: [dataplane-sdk-rust](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust), `examples/` directory |
 | SDK | [dataplane-sdk-rust](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust), [TODO: pin a version compatible with the shared baseline] |
 | Toolchain | [TODO] |
+| Signaling authorization | [TODO] |
 | Stand-in backend | Expected: HTTP push and pull. [TODO: assess the pinned example against the shared stand-in] |
 | Conformance | [TODO: the repository contains an `sdk-tck-tests` crate; assess against the pinned TCK] |
 
@@ -80,16 +83,19 @@ Notes:
 | Aspect | Value |
 | --- | --- |
 | Approach | Pre-built signaling component; implement the data path only |
-| Location | External: [siglet](https://github.com/eclipse-dataplane-core/siglet) |
-| Component | [siglet](https://github.com/eclipse-dataplane-core/siglet), [TODO: pin a version compatible with the shared baseline] |
-| Toolchain | [TODO]; published container images are available |
-| Stand-in backend | Pull only. [TODO: assess how the stand-in pull source verifies Siglet-issued tokens] |
-| Conformance | [TODO: the repository contains a `siglet-tck` crate; assess against the pinned TCK] |
+| Location | Local documentation: [`siglet-file-sharing`](siglet-file-sharing/README.md); ledger: [`siglet-file-sharing/docs/requirements-ledger.md`](siglet-file-sharing/docs/requirements-ledger.md). Code is external: [file-sharing-app](https://github.com/eclipse-dataspace-hub/file-sharing-app) at commit `ba11496c99b84f1afa7e8e38b6fa8a833621c551`, deployed with [JAD (fork)](https://github.com/FraunhoferISST/dataspace-hub-jad/tree/feat/file-sharing-integration) at commit `6b52f184ea0d685d831a84efd29f600567b6226c` |
+| Component | [siglet](https://github.com/eclipse-dataplane-core/siglet), `v0.1.7` (Rust SDK `0.1.3`), image `ghcr.io/eclipse-dataplane-core/siglet:0.1.7` |
+| Toolchain | Siglet: published container images; file sharing app: Java 25, Spring Boot 4.1.1; deployment: Kubernetes (JAD) |
+| Signaling authorization | Siglet's own JWT scheme, close to the receiver side of the `oauth2_token_exchange` profile; not `oauth2_client_credentials` ([details](siglet-file-sharing/README.md#signaling-authorization)) |
+| Stand-in backend | Not used: the file sharing app serves stored files from its own endpoint ([deviations](siglet-file-sharing/README.md#deviations-from-the-stand-in-backend)). Pull only, provider data path only |
+| Conformance | Local [TCK run](siglet-file-sharing/README.md#conformance-execution-and-evidence) of the unmodified Siglet image (`./tck/run-tck.sh`, shared [`tck`](../tck/README.md) setup): 9/28 passed, including all HTTP-profile pull scenarios. Covers Siglet only, not the file sharing app |
 
 Notes:
 
 - Siglet is built on the Rust SDK. It acts as a token service: on the provider side it issues signed JWT access
   tokens that the data infrastructure verifies; on the consumer side it caches and renews tokens. It requires
   HashiCorp Vault for signing and PostgreSQL for persistence.
-- [TODO]: Assess which signaling obligations Siglet handles, which remain with the data path (for example completion
-  and error reporting), and which transfer types it supports.
+- The data path only verifies Siglet-issued tokens and serves the data their claims select. Siglet sends no
+  completion or error callbacks, so the data path cannot report transfer progress. See the example's
+  [limitations](siglet-file-sharing/README.md#limitations-and-observations).
+- The example contains no application code; only the TCK environment for the pinned Siglet image runs locally.

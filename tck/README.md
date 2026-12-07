@@ -13,6 +13,8 @@ local, synthetic development fixture: the TCK acts as control plane, and nothing
 | [`evaluate-tck.sh`](evaluate-tck.sh) | Evaluates TCK console output. Also usable for TCK runs outside Compose. |
 
 The [Java SDK example](../examples/java-sdk/README.md#running-the-tck) is the reference implementation of this setup.
+The [Siglet example](../examples/siglet-file-sharing/README.md#conformance-execution-and-evidence) applies it to a
+pre-built component image without control-plane registration.
 
 ## Adding the TCK to an implementation
 

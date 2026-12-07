@@ -13,8 +13,9 @@ belong in a separate ledger maintained by each implementation, keyed by the requ
 
 The baseline also pins profiles commit
 [`cec9098523cdb1e955d848aa299e6b0d26bb57bb`](https://github.com/eclipse-dataplane-signaling/profiles/tree/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications)
-and selects the `oauth2_client_credentials` authorization profile, mapped in section 7.3; the rest of the profiles
-inventory remains unmapped.
+and maps the `oauth2_client_credentials` authorization profile in section 7.3; the rest of the profiles inventory,
+including the `oauth2_token_exchange` authorization profile, remains unmapped. Authorization profiles are optional, so
+section 7.3 applies only to implementations that select that profile.
 Coverage includes the full supplied signaling document: concepts, states, messaging, incoming data-plane endpoints,
 outgoing control-plane calls, and registration. Local referenced schemas were inspected as well. Referenced DSP
 DataAddress and agreement constraints are identified separately; this is not a complete inventory of DSP, transfer
@@ -272,12 +273,12 @@ authorization mechanism is universally mandatory. Once data-plane endpoint regis
 | DPS-REG-022 | [Control-plane deletion][s-cp-delete] | MUST / Contract | If endpoint registration is supported, expose `DELETE /controlplanes/:controlplaneId`, returning HTTP 204 on success or generic HTTP 4xx for client error. | Mandatory consequence of enabling DPS-REG-019. | Register, delete, and verify registration removal; unknown-ID details remain unspecified. |
 | DPS-REG-023 | [Authorization schema][j-auth] | Schema | AuthorizationEntry declares `type`, `tokenEndpoint`, `clientId`, and `clientSecret` as strings when present, with no required fields or URI format constraints. Other profile-specific properties remain permitted. | Authorization objects in both registration directions. | Check conditional field types; do not make the last three fields mandatory or assume OAuth is universally required. |
 
-### 7.3 Selected authorization profile: OAuth 2 client credentials
+### 7.3 Authorization profile: OAuth 2 client credentials
 
 Source: the baseline profiles commit's
 [OAuth 2 Client Credentials Grant and Token Claims][p-oauth]. Authorization profiles are optional in general
-(implementations SHOULD use one of the defined profiles); these entries apply because the baseline selects
-`oauth2_client_credentials`. Other profiles in that document are not mapped.
+(implementations SHOULD use one of the defined profiles); these entries apply only to implementations that select
+`oauth2_client_credentials`. Other profiles in that document, such as `oauth2_token_exchange`, are not mapped.
 
 | ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
 | --- | --- | --- | --- | --- | --- |

@@ -9,9 +9,10 @@ The application registers the **unmodified SDK `DataPlaneSignalingApiController`
 and uses **only the SDK default in-memory stores**. There are no store wrappers,
 persistence gates, custom signaling controllers, or lifecycle coordination framework.
 Signaling authorization uses SDK **`Oauth2ClientCredentialsAuthorization`**, not a mock.
-The approved authorization baseline is
+The example uses the `oauth2_client_credentials` profile of
 [profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant),
-selecting `oauth2_client_credentials`; signaling remains pinned to `v1.0-RC4`.
+chosen because it is commonly used; authorization profiles are optional, and other implementations may choose
+another. Signaling remains pinned to `v1.0-RC4`.
 
 This guide is the module's execution contract: architecture, commands, prerequisites,
 configuration, readiness, evidence, failure reporting and cleanup. Existing commands are
