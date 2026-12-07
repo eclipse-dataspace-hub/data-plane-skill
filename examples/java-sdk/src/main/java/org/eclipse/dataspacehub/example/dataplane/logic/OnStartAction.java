@@ -15,9 +15,18 @@ import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTT
 
 public class OnStartAction implements OnStart {
     private final BackendService backend;
+    private final boolean requireHttps;
 
     public OnStartAction(BackendService backend) {
+        this(backend, false);
+    }
+
+    /**
+     * @param requireHttps whether the push destination must be an HTTPS endpoint (HTTP Transfer Profile)
+     */
+    public OnStartAction(BackendService backend, boolean requireHttps) {
         this.backend = Objects.requireNonNull(backend);
+        this.requireHttps = requireHttps;
     }
 
     @Override
@@ -43,6 +52,9 @@ public class OnStartAction implements OnStart {
             endpoint = URI.create(address.endpoint());
         } catch (IllegalArgumentException error) {
             return InvalidRequest.badRequest("Malformed data address endpoint", error);
+        }
+        if (requireHttps && !InvalidRequest.isHttps(endpoint)) {
+            return InvalidRequest.badRequest(InvalidRequest.HTTPS_REQUIRED);
         }
         try {
             backend.submit(new BackendService.Job(dataFlow.getId(), BackendService.Direction.PUSH, endpoint));

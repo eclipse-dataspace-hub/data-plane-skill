@@ -1,13 +1,18 @@
 package org.eclipse.dataspacehub.example.dataplane.server;
 
 import org.eclipse.dataplane.domain.Result;
+import org.eclipse.dataspacehub.example.dataplane.config.TlsConfiguration;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
 import org.eclipse.jetty.ee10.servlet.Source;
 import org.eclipse.jetty.server.Connector;
+import org.eclipse.jetty.server.HttpConfiguration;
+import org.eclipse.jetty.server.HttpConnectionFactory;
+import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.util.component.LifeCycle;
+import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.glassfish.jersey.servlet.ServletContainer;
@@ -29,9 +34,27 @@ public class JettyManager {
     private Server server;
 
     public void configureServer(int port, String path) {
+        configureServer(port, path, null);
+    }
+
+    /**
+     * Configures a single connector: HTTPS with the given keystore, or plain HTTP if {@code tls} is {@code null}.
+     */
+    public void configureServer(int port, String path, TlsConfiguration tls) {
         this.path = path;
 
-        var connector = new ServerConnector(server);
+        ServerConnector connector;
+        if (tls == null) {
+            connector = new ServerConnector(server);
+        } else {
+            var sslContextFactory = new SslContextFactory.Server();
+            sslContextFactory.setKeyStorePath(tls.keystorePath().toString());
+            sslContextFactory.setKeyStorePassword(tls.keystorePassword());
+            sslContextFactory.setKeyStoreType(tls.keystoreType());
+            var httpConfig = new HttpConfiguration();
+            httpConfig.addCustomizer(new SecureRequestCustomizer());
+            connector = new ServerConnector(server, sslContextFactory, new HttpConnectionFactory(httpConfig));
+        }
         connector.setPort(port);
         server.setConnectors(new Connector[]{connector});
     }

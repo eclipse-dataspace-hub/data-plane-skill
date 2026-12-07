@@ -1,5 +1,6 @@
 package org.eclipse.dataspacehub.example.dataplane.backend;
 
+import javax.net.ssl.SSLContext;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,8 +17,9 @@ import java.util.function.Consumer;
  * Stand-in HTTP transfer backend as defined in {@code docs/stand-in-backend.md}.
  *
  * <p>Endpoints use whatever scheme the configured transfer base URL has, which defaults to plain HTTP for local
- * development. The HTTP Transfer Profile requires HTTPS endpoints and rejection of non-HTTPS addresses; this example
- * does not enforce that yet.
+ * development. The HTTP Transfer Profile requires HTTPS endpoints and rejection of non-HTTPS addresses; HTTPS is
+ * enabled with the server's TLS configuration, and the signaling actions reject non-HTTPS addresses when configured.
+ * Outgoing HTTPS requests use the JVM's default trust unless an {@link SSLContext} is supplied.
  */
 public final class BackendService implements AutoCloseable {
     public static final String CONTENT_TYPE = "application/json";
@@ -51,6 +53,14 @@ public final class BackendService implements AutoCloseable {
     }
 
     public BackendService(String transferBaseUrl, long delayMillis, HttpResponse.BodyHandler<Void> responseBodyHandler) {
+        this(transferBaseUrl, delayMillis, responseBodyHandler, null);
+    }
+
+    /**
+     * @param sslContext trust and key material for outgoing HTTPS requests, or {@code null} for the JVM default
+     */
+    public BackendService(String transferBaseUrl, long delayMillis, HttpResponse.BodyHandler<Void> responseBodyHandler,
+                          SSLContext sslContext) {
         if (delayMillis < 0) {
             throw new IllegalArgumentException("Delay must not be negative");
         }
@@ -59,7 +69,11 @@ public final class BackendService implements AutoCloseable {
         var base = transferBaseUrl.replaceAll("/+$", "");
         pullEndpoint = URI.create(base + "/transfer/pull");
         pushEndpoint = URI.create(base + "/transfer/push");
-        client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        var clientBuilder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10));
+        if (sslContext != null) {
+            clientBuilder.sslContext(sslContext);
+        }
+        client = clientBuilder.build();
         worker = Executors.newSingleThreadExecutor();
     }
 

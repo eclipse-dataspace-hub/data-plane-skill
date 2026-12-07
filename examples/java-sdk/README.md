@@ -15,9 +15,7 @@ chosen because it is commonly used; authorization profiles are optional, and oth
 another. Signaling remains pinned to `v1.0-RC4`.
 
 This guide is the module's execution contract: architecture, commands, prerequisites,
-configuration, readiness, evidence, failure reporting and cleanup. Existing commands are
-distinguished from planned entry points; `[TODO]` marks work that remains to make execution
-reproducible.
+configuration, readiness, evidence, failure reporting and cleanup.
 
 ## 1. Scope and architecture
 
@@ -28,26 +26,69 @@ reproducible.
 - Preparation/startup are synchronous; transfer execution and completion callbacks run in the background.
 - OAuth client credentials protect the SDK's authenticated signaling routes, with accepted SDK limitations.
 
-[TODO]: Add a short code-navigation table and a diagram separating signaling, backend execution,
-OAuth services, and development control-plane fixtures. Link to affected requirement IDs in
-[the requirements map](../../docs/requirements-map.md).
+```mermaid
+flowchart LR
+    subgraph external["Outside the data plane"]
+        CP["Control plane<br/>(TCK, test CP fixture)"]
+        OAuth["OAuth server<br/>(token endpoint, JWKS)"]
+        Peer["Peer data plane<br/>(TransferController)"]
+    end
+    subgraph signaling["Signaling: unmodified SDK"]
+        Controllers["DataPlaneSignalingApiController<br/>DataPlaneRegistrationApiController"]
+        Dataplane["Dataplane<br/>(in-memory stores)"]
+    end
+    subgraph application["Application"]
+        Actions["On*Action"]
+        App["DataplaneApplication<br/>(wiring, callbacks)"]
+    end
+    subgraph backend["Backend execution"]
+        Backend["BackendService"]
+        Transfer["TransferController"]
+    end
+    CP -- "signaling requests" --> Controllers
+    Controllers --> Dataplane
+    Dataplane --> Actions
+    Actions -- "transfer jobs" --> Backend
+    Backend -- "push POST / pull GET" --> Peer
+    Backend -- "completed / errored" --> App
+    App --> Dataplane
+    Dataplane -- "callbacks, registration" --> CP
+    Dataplane -. "JWKS, client token" .-> OAuth
+```
+
+Source paths are relative to `src/main/java/org/eclipse/dataspacehub/example/dataplane` and
+`src/test/java/org/eclipse/dataspacehub/example/dataplane`:
+
+| Area | Classes | Responsibility |
+| --- | --- | --- |
+| Wiring | `DataplaneApplication` | Configures the SDK `Dataplane` (OAuth, profiles, actions), registers controllers, forwards backend completion and errors to `notifyCompleted`/`notifyErrored`, and optionally registers at a control plane. |
+| Signaling actions | `logic/OnPrepareAction`, `OnStartAction`, `OnStartedAction`, `OnCompletedAction`, `OnTerminateAction`; `InvalidRequest`, `EndpointTypes` | Application-owned part of each signaling message: validate DataAddresses, return the sink or source address, submit transfer jobs. Invalid input becomes HTTP 400. |
+| Backend execution | `backend/BackendService`, `api/TransferController` | Runs push and pull HTTP transfers against the [stand-in backend](../../docs/stand-in-backend.md) and serves its endpoints. Independent of the SDK. |
+| Configuration | `config/ConfigProvider`, `PropertiesReader`, `OAuthConfiguration`, `TlsConfiguration`, `HttpsRequirement` | Reads properties and environment variables; validates the OAuth, TLS and HTTPS-address configuration. |
+| HTTP server | `server/JettyManager`, `ObjectMapperProvider` | Hosts the SDK controllers and `TransferController` in Jetty/Jersey, over HTTP or, if configured, HTTPS. |
+| Unit tests | `logic/*ActionTest`, `ActionTestSupport` | Actions in isolation. |
+| Integration tests | `BackendIntegrationTest`, `SignalingStatusIntegrationTest`, `OAuthIntegrationTest`, `TransferIntegrationTest`, `HttpsIntegrationTest` | Real SDK and HTTP server; see [Test suites](#test-suites). |
+| Development fixtures | `fixtures/SinglePlaneFixture`, `TwoPeerTransferFixture`, `OAuthTestAuthority`, `TransferHttpObservation` | Test-only control plane, CP relay between two data planes, synthetic OAuth authority and HTTP observation. Not production components. |
+| TCK | [`tck`](tck) | Compose environment for the pinned TCK; see [Conformance execution and evidence](#6-conformance-execution-and-evidence). |
 
 Per-requirement SDK support, implementation references, and evidence for this example are tracked in
 [docs/requirements-ledger.md](docs/requirements-ledger.md).
 
 ### Deviations from the stand-in backend
 
-The example follows the shared [stand-in backend](../../docs/stand-in-backend.md) definition with one
-development-only deviation:
+The example follows the shared [stand-in backend](../../docs/stand-in-backend.md) definition. HTTPS is supported
+but not enabled by default, which is a development-only deviation:
 
-| Stand-in definition | Current example |
-| --- | --- |
-| HTTPS `endpoint`; non-HTTPS addresses rejected | Plain HTTP by default for local development; received addresses are not checked for HTTPS |
+| Stand-in definition | Default configuration | HTTPS configuration |
+| --- | --- | --- |
+| HTTPS `endpoint`; non-HTTPS addresses rejected | Plain HTTP; received addresses are not checked for HTTPS | `DATAPLANE_TLS_KEYSTORE_*` serves signaling and transfer endpoints over HTTPS; `DATAPLANE_TRANSFER_REQUIRE_HTTPS=true` rejects non-HTTPS DataAddresses with HTTP 400 |
 
-Plain HTTP keeps the local setup free of certificates. It does not conform to the HTTP Transfer Profile.
-The application logs a warning when `dataplane.url` or `dataplane.transfer.url` is not HTTPS.
-
-[TODO]: Decide whether to add HTTPS transfer endpoints and HTTPS-only address validation.
+Plain HTTP is the default because it keeps local development and the TCK free of certificates: the pinned TCK
+sends plain-HTTP DataAddresses and would have to trust the server certificate. The default does not conform to the
+HTTP Transfer Profile or to RC4's HTTPS requirement for signaling (DPS-MSG-001). The application logs a warning
+when `dataplane.url` or `dataplane.transfer.url` is not HTTPS, and when non-HTTPS addresses are accepted. Outside
+local development, enable both settings (see [TLS and HTTPS addresses](#tls-and-https-addresses)), or terminate TLS
+in front of the application and enable only the address check.
 
 ### Behavior
 
@@ -105,28 +146,35 @@ background callback can overlap the initiating command; the delay does not elimi
 that risk. STARTED may overwrite a terminal save, or early notification may fail.
 A real integration needs explicit sequencing and concurrency handling outside this demo.
 
-## 2. Supported versions and prerequisites
+## 2. Versions and prerequisites
 
-| Component                       | Current baseline or requirement                                                                |
-|---------------------------------|------------------------------------------------------------------------------------------------|
-| Signaling specification         | `v1.0-RC4`                                                                                     |
-| Java SDK                        | `1.2.1`                                                                                        |
-| Authorization profiles          | Commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb`; `oauth2_client_credentials`                 |
-| JDK                             | Eclipse Temurin Java 21 or higher; compilation targets Java 21                                 |
-| Gradle                          | Wrapper distribution `9.5.1`; installed Gradle must satisfy the package baseline               |
-| Test framework                  | JUnit Jupiter `5.11.4`; see `build.gradle.kts` for all dependencies                            |
-| TCK                             | `v1.3.3`; image `eclipsedataspacetck/dps-tck-runtime:1.3.3`                                    |
-| Supported development platforms | Linux and macOS                                                                                |
-| Runtime dependencies            | Externally configured OAuth token/JWKS services; a registered peer control plane for callbacks |
+The versions below are the ones this example was built and tested with. They are guidance for new data planes, not
+requirements: which SDK, language, toolchain and dependency versions a new implementation uses is decided by the
+person instructing the agent, for example to match an organization's JDK or a required SDK release. Such
+instructions take precedence over this table. Without them, use these versions as a known working starting point,
+and record the versions actually used with the test and TCK results.
 
-Ordinary build and test commands do not require Docker. Conformance execution requires Docker with
-the Compose plugin; see [Running the TCK](#running-the-tck). The pinned TCK image is Linux AMD64;
-other architectures require compatible emulation.
+| Component | Used by this example | Notes |
+| --- | --- | --- |
+| Signaling specification | `v1.0-RC4` | [Shared baseline](../../AGENTS.md#shared-baseline) |
+| Authorization profile | `oauth2_client_credentials`, profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` | Chosen per implementation; profiles are optional |
+| TCK | `v1.3.3`; image `eclipsedataspacetck/dps-tck-runtime:1.3.3` | [Shared baseline](../../AGENTS.md#shared-baseline) |
+| Java SDK | `1.2.1` | Must be compatible with the signaling specification version |
+| JDK | Compilation targets Java 21; tested with Eclipse Temurin 25.0.4.1 | Any JDK 21 or newer should work |
+| Gradle | Wrapper `9.5.1` (included) | Use `./gradlew`; no separate Gradle installation is needed |
+| Main dependencies | Jetty `12.1.14`, Jersey `4.0.3`, OkHttp `5.5.1` | See [`build.gradle.kts`](build.gradle.kts) |
+| Test dependencies | JUnit BOM `6.1.3`, Mockito `5.24.0` | See [`build.gradle.kts`](build.gradle.kts) |
+| Docker | Engine `29.10.1`, Compose `v5.8.1` | Only for the TCK run |
+| Development platform | Linux x86_64 (tested); macOS (not tested) | The TCK image is Linux AMD64 only |
+| Runtime dependencies | OAuth token and JWKS endpoints; a registered control plane for callbacks | Mock OAuth server and TCK in the [TCK setup](#running-the-tck) |
 
-[TODO]: Select a single supported JDK release for reproducible runs; document tool installation,
-proxy/network prerequisites and supported Docker configurations. Pin image digests, wrapper
-distribution checksums and dependency verification/locking where appropriate. A versioned
-image tag alone is not an immutable image digest. Do not change approved versions without approval.
+Ordinary build and test commands need only a JDK and network access to Maven Central and the Gradle distribution.
+Conformance execution requires Docker with the Compose plugin; see [Running the TCK](#running-the-tck). On other
+architectures, the TCK image needs AMD64 emulation.
+
+The example pins versions in `build.gradle.kts` and the wrapper properties, and image tags in its Compose files. It
+does not use dependency locking, wrapper checksums (`distributionSha256Sum`) or image digests. An implementation that
+needs reproducible builds should add them; a version tag alone is not an immutable image.
 
 ## 3. Execution entry points
 
@@ -137,7 +185,7 @@ Run all commands in **`examples/java-sdk`**, not the package root.
 | Bootstrap | No dedicated task. Gradle resolves dependencies when running `build`. | Requires a supported JDK and access to the wrapper distribution, plugins and Maven dependencies. |
 | Build | `./gradlew build` | Compiles, packages and runs non-Docker tests; outputs under `build`. |
 | Test | `./gradlew test` | Runs unit and ordinary integration tests. |
-| Run locally | Java launch command below, after building | Requires OAuth configuration; starts the application in the foreground. No Gradle `run` task exists yet. |
+| Run locally | Java launch command below, after building | Requires OAuth configuration; starts the application in the foreground. There is deliberately no Gradle `run` task: the jar is also how the application runs in a container. |
 | Conformance | `./tck/run-tck.sh` | Requires Docker with Compose; runs the full pinned TCK against the example in Docker Compose and removes the environment. See [Running the TCK](#running-the-tck). |
 | Clean | `./gradlew clean` | Deletes module build artifacts and reports; does not stop services. |
 
@@ -150,7 +198,7 @@ Unit tests only:
 Ordinary integration tests only:
 
 ```text
-./gradlew test --tests "*OAuthIntegrationTest" --tests "*BackendIntegrationTest" --tests "*TransferIntegrationTest"
+./gradlew test --tests "*IntegrationTest"
 ```
 
 Start the application in the foreground after building:
@@ -158,9 +206,6 @@ Start the application in the foreground after building:
 ```bash
 java -jar build/libs/Example-Java-SDK-Dataplane-all.jar
 ```
-
-[TODO]: Add a foreground Gradle `run` entry point if desired. Bootstrap should reuse
-Gradle resolution rather than introduce a second dependency-installation mechanism.
 
 ### Test suites
 
@@ -185,6 +230,9 @@ compatibility alias for `test`; the old main-based harness is removed.
 - `SignalingStatusIntegrationTest` checks HTTP status codes through the real SDK controllers:
   400 for invalid input without persisting or changing flows, 500 for an unavailable backend,
   and a pull `/started` without DataAddress that returns 200 and then terminates via `errored`.
+- `HttpsIntegrationTest` generates a self-signed certificate with `keytool` for each run, transfers push and pull
+  over HTTPS, checks that the certificate is rejected by default trust and that plain HTTP is not served, and
+  covers the TLS and HTTPS-address configuration. The action unit tests cover the rejection of non-HTTPS addresses.
 - `TransferIntegrationTest` runs two data planes with unmodified SDK controllers,
   actual stand-in pull/push endpoints and real OAuth. A serialized test-only CP relay forwards
   terminal notifications. Push/pull assert STARTED, addresses, the actually received body
@@ -192,8 +240,8 @@ compatibility alias for `test`; the old main-based harness is removed.
   Pull uses an optional backend response-handler constructor to observe downloaded
   bytes through EOF; existing constructors still discard the complete response.
 
-Test dependencies are JUnit BOM/Jupiter 5.11.4, Platform launcher 1.11.4, Mockito
-5.14.2. Nimbus 10.10 remains the SDK runtime dependency exposed to test compilation.
+Test dependencies are listed in [Versions and prerequisites](#2-versions-and-prerequisites).
+Nimbus 10.10 remains the SDK runtime dependency exposed to test compilation.
 Reports: `examples/java-sdk/build/reports/tests/test` and
 `examples/java-sdk/build/test-results/test` (generated, removed by `clean`).
 Bounded latch gates serialize test acceptance and callbacks, not production behavior.
@@ -212,8 +260,12 @@ underscores. Arbitrary `-Ddataplane.*` JVM properties are not read.
 | `DATAPLANE_ID` | Local ID; default `workshop-test-dataplane` |
 | `DATAPLANE_API_PORT` | Listener port; default `8888` |
 | `DATAPLANE_API_PATH` | Context path; default `/api` |
-| `DATAPLANE_URL` | Advertised base URL including context; default `http://localhost:<port><path>` |
+| `DATAPLANE_URL` | Advertised base URL including context; default `http://localhost:<port><path>`, or `https://...` with TLS |
 | `DATAPLANE_TRANSFER_URL` | Advertised base URL of the stand-in transfer endpoints (`/transfer/pull`, `/transfer/push`); must route to this server; default `DATAPLANE_URL` |
+| `DATAPLANE_TLS_KEYSTORE_PATH` | Optional keystore with the server's key and certificate; enables HTTPS. Default: plain HTTP |
+| `DATAPLANE_TLS_KEYSTORE_PASSWORD` | Keystore password; required with a keystore; supply externally |
+| `DATAPLANE_TLS_KEYSTORE_TYPE` | Keystore type; default `PKCS12` |
+| `DATAPLANE_TRANSFER_REQUIRE_HTTPS` | `true` rejects received non-HTTPS DataAddresses with HTTP 400 and requires an HTTPS transfer URL; default `false` |
 | `DATAPLANE_CONTROLPLANE_URL` | Optional outbound registration URL |
 | `DATAPLANE_OAUTH2_JWKS_URI` | Required trusted keys for incoming control-plane JWTs |
 | `DATAPLANE_OAUTH2_TOKEN_ENDPOINT` | Required token endpoint advertised in the local profile |
@@ -225,6 +277,30 @@ There are no default credentials or mock fallback. Incoming token `sub` must mat
 registered `controlplaneId`; callback token `sub` must match the data-plane ID.
 Local advertised credentials and registered peer callback credentials are distinct.
 Read the two subsections below before starting services.
+
+### TLS and HTTPS addresses
+
+With `DATAPLANE_TLS_KEYSTORE_PATH` set, the single listener serves HTTPS only, for the signaling, registration and
+transfer endpoints. No certificate is included in the repository. For local experiments, create a throwaway
+self-signed keystore, for example:
+
+```bash
+keytool -genkeypair -alias dataplane -keyalg EC -groupname secp256r1 -validity 30 \
+  -dname CN=localhost -ext SAN=dns:localhost,ip:127.0.0.1 \
+  -storetype PKCS12 -keystore build/dataplane.p12
+```
+
+`keytool` prompts for the password, which is then passed as `DATAPLANE_TLS_KEYSTORE_PASSWORD`.
+Every client must trust the certificate: the control plane, peer data planes and the OAuth server's callers. The data
+plane itself uses the JVM's default truststore for outgoing HTTPS (transfers, callbacks, OAuth token requests); trust
+a self-signed peer with the standard `-Djavax.net.ssl.trustStore=...` and `-Djavax.net.ssl.trustStorePassword=...`
+JVM options. In deployments behind an ingress or service mesh that terminates TLS, leave the keystore unset,
+advertise the public `https://` URLs through `DATAPLANE_URL` and `DATAPLANE_TRANSFER_URL`, and still set
+`DATAPLANE_TRANSFER_REQUIRE_HTTPS=true`.
+
+`DATAPLANE_TRANSFER_REQUIRE_HTTPS=true` makes provider push `/start` and consumer pull `/started` reject
+DataAddresses whose endpoint is not `https` with HTTP 400. Startup fails if the transfer URL the example advertises
+itself is not HTTPS. The TCK setup keeps both settings at their defaults, because the pinned TCK uses plain HTTP.
 
 ### Required OAuth configuration
 
@@ -289,13 +365,41 @@ The fixture uses `controlplane`. For data-plane callbacks, `sub` must instead eq
 (target plane ID), `iat`, `exp`, and SHOULD include `jti`. Map both calling
 identities at the provider; the SDK sends no audience/scope parameter or claim rewrite.
 
-[TODO]: Provide a credential-free configuration template and exact provisioning/bootstrap steps
-for one selected development OAuth provider. Keep real credentials and TCK bearer tokens out of
-source control, logs and published results.
+### Development OAuth setup
+
+The [TCK environment](#running-the-tck) is the worked, credential-free example of this configuration, using
+[mock-oauth2-server](https://github.com/navikt/mock-oauth2-server) `7.0.2` as development OAuth provider. It issues
+signed JWTs for any client, with `sub` equal to the requested `client_id`, and accepts any secret:
+
+- [`tck/compose.yaml`](tck/compose.yaml) is the configuration template: all `DATAPLANE_*` settings with synthetic
+  values only.
+- [`tck/setup.sh`](tck/setup.sh) is the provisioning sequence: wait for the OAuth server and the data plane, register
+  the peer control plane with `PUT <dataplane.url>/v1/controlplanes/`, and obtain a token whose `sub` equals the
+  registered `controlplaneId` (`tck-control-plane`).
+
+To use this environment manually, keep it after a run with `KEEP_TCK_ENV=1 ./tck/run-tck.sh`. The data plane and
+the OAuth server then stay reachable on `127.0.0.1:8888` and `127.0.0.1:8090`. Callbacks still go to the stopped
+TCK container. For example:
+
+```bash
+TOKEN=$(curl -sS -X POST http://127.0.0.1:8090/default/token \
+  --data-urlencode grant_type=client_credentials --data-urlencode client_id=tck-control-plane \
+  --data-urlencode client_secret=synthetic --data-urlencode scope=dps | jq -r .access_token)
+curl -sS -X POST http://127.0.0.1:8888/api/v1/dataflows/prepare \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"messageId":"m-1","participantId":"provider","counterPartyId":"consumer","dataspaceContext":"local",
+       "dataFlowId":"manual-1","agreementId":"agreement-1","datasetId":"dataset-1",
+       "profile":"https://w3id.org/dspace-sig/profile/http-pull","claims":{}}'
+curl -sS http://127.0.0.1:8888/api/v1/dataflows/manual-1/status -H "Authorization: Bearer $TOKEN"
+```
+
+Remove the environment afterwards with `docker compose -f tck/compose.yaml down --volumes`. The mock server is a
+development fixture only. With a real provider, obtain endpoints, client registrations, keys and the `sub` mapping
+from that provider, and keep real credentials and bearer tokens out of source control, logs and published results.
 
 ## 5. Ports, networking and readiness
 
-Default application routes are rooted at `http://localhost:8888/api`.
+Default application routes are rooted at `http://localhost:8888/api` (`https://` with TLS configured).
 The TCK container listens on `8083`; see [Running the TCK](#running-the-tck) for how the SUT and the
 TCK reach each other.
 Advertised backend addresses must also be reachable from their callers.
@@ -305,10 +409,17 @@ Startup logs `Data plane started. Listening on port ...`. A basic HTTP probe is
 [stand-in pull response body](../../docs/stand-in-backend.md#pull-response-body). This proves HTTP/backend reachability, **not** OAuth readiness,
 peer registration, callback reachability or conformance.
 
-[TODO]: Document exact probes, timeouts and expected responses for OAuth/JWKS availability,
-peer registration and callbacks. Define when a complete local environment is ready, not merely
-when its JVM is running. Document TLS termination; setting an HTTPS advertised URL does not
-configure TLS in the embedded server.
+The example has deliberately no dedicated health or readiness endpoint. For the local
+[TCK environment](#running-the-tck), [`tck/setup.sh`](tck/setup.sh) is the executable readiness definition. It runs
+each step in order and fails the run if one fails:
+
+1. The OAuth server's JWKS endpoint returns 2xx (polled every second, at most 90 attempts).
+2. The probe above returns 2xx (same polling).
+3. Peer registration with `PUT <dataplane.url>/v1/controlplanes/` returns 2xx.
+4. A token for the registered control plane is issued.
+
+Callback reachability cannot be probed in isolation. Only a data flow against a reachable control plane, such as a
+TCK scenario, shows it.
 
 ## 6. Conformance execution and evidence
 
@@ -587,22 +698,54 @@ are logged and do not retroactively change an already successful startup command
 | Harness/configuration | `setup` fails; wrong advertised address; SUT not ready | Correct setup before interpreting scenario outcomes |
 | Implementation/scenario | TCK reaches the SUT and a protocol assertion fails | Investigate and retain the failing scenario evidence |
 
-[TODO]: Standardize diagnostic category labels and any script exit codes. Ensure launch scripts
-propagate child-process failures. Document current registration-failure behavior and distinguish
-HTTP readiness from successful registration; do not promise every operational error exits the JVM.
+The example defines no specific exit codes, diagnostic labels or log formats. Such conventions depend on the
+deployment and may have to follow existing application or organizational policies. Take them from the instructions
+of the person directing the implementation; if none are given, apply the principles the example follows:
+
+- **Clear, concise messages:** state what failed and why, with the relevant identifier (configuration key, data flow
+  ID, URL), for example `TLS requires dataplane.tls.keystore.password when dataplane.tls.keystore.path is set`.
+- **Propagate, do not hide:** invalid configuration fails startup instead of falling back to a guessed default, and
+  invalid requests are rejected with the protocol-defined error response instead of a success response. Scripts
+  exit nonzero when a step they run fails.
+- **Log what cannot be returned:** failures in background work, such as backend transfers or callbacks, have no
+  caller to report to. Log them with the data flow ID and the cause. Where the protocol defines a way to report
+  them, such as a terminated or errored flow state, use it as well.
+- **No sensitive data:** never include credentials, tokens or transfer payloads in messages or logs.
+
+One deliberate exception: if self-registration with a configured control plane fails at startup, the example logs a
+warning and keeps running, because the control plane can still register the data plane later. A listening data plane
+therefore does not imply a successful registration.
 
 ## 8. Shutdown and cleanup
 
 Quiesce callers, then interrupt the foreground application with Ctrl+C. Its shutdown hook drains
-accepted backend jobs before stopping Jetty. External OAuth/control-plane services must be stopped
-separately. `./tck/run-tck.sh` removes its whole Compose environment.
+accepted backend jobs before stopping Jetty. The SDK stores and job queue are in memory: stopping the application
+loses their contents. `./gradlew clean` removes generated module artifacts, not Docker containers or images.
 
-The SDK stores and job queue are in memory: stopping the application loses their contents.
-`./gradlew clean` removes generated module artifacts, not external services or Docker images.
+The drain has no time limit: backend body reads and SDK callbacks can block, so a graceful shutdown may stall. A
+second Ctrl+C does not interrupt a running shutdown hook; stop the process with `kill -9 <pid>` instead.
 
-[TODO]: Add exact external-service shutdown commands once those services are standardized.
-Document recovery from a stalled shutdown: backend body reads and SDK callbacks can block,
-so graceful shutdown currently has no guaranteed overall duration.
+The external services (OAuth server, TCK) exist only in the [TCK environment](#running-the-tck), which
+`./tck/run-tck.sh` removes after every run, including failed or interrupted ones. Inside it, Docker bounds the
+stall above: it stops containers with SIGTERM and kills them after 10 seconds. To remove an environment that was
+kept with `KEEP_TCK_ENV=1` or left behind by an aborted script, run from this directory:
+
+```bash
+docker compose -f tck/compose.yaml down --volumes --remove-orphans
+```
+
+If that fails, for example because the compose file changed in the meantime, use the Compose project name
+`dps-tck-java-sdk` instead, and as a last resort remove its resources by label:
+
+```bash
+docker compose -p dps-tck-java-sdk down --volumes --remove-orphans
+docker ps -aq --filter label=com.docker.compose.project=dps-tck-java-sdk | xargs -r docker rm -f
+docker network ls -q --filter label=com.docker.compose.project=dps-tck-java-sdk | xargs -r docker network rm
+```
+
+A leftover environment typically shows up as a "port is already allocated" error for `8888` or `8090` on the next
+run. Images are kept for faster reruns: the locally built `dps-tck-java-sdk-sut` and the pulled TCK and mock OAuth
+images. Remove them with `docker image rm` if they are no longer needed.
 
 ## 9. Platform and implementation limitations
 
@@ -644,7 +787,7 @@ OAuth integration does not provide production security. Static backend endpoints
 unprotected, and have no per-flow lifecycle or credentials. HTTP DataAddresses use the
 HTTP profile's `http-push`/`http-pull` endpoint types; endpoint authorization properties are not applied.
 Do not expose the server to untrusted callers. The default plain HTTP signaling URL
-is development-only; RC4 requires HTTPS.
+is development-only; RC4 requires HTTPS (see [TLS and HTTPS addresses](#tls-and-https-addresses)).
 
 The SDK's asynchronous prepare/start responses omit RC4's relative `Location` header;
 this demo does not select those modes and does not patch the SDK gap. Status remains

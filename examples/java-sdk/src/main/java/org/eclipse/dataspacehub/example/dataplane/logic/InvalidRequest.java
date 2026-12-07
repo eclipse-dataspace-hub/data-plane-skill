@@ -4,6 +4,8 @@ import jakarta.ws.rs.BadRequestException;
 import org.eclipse.dataplane.domain.Result;
 import org.eclipse.dataplane.domain.dataflow.DataFlow;
 
+import java.net.URI;
+
 /**
  * Failures caused by invalid signaling input.
  *
@@ -13,7 +15,13 @@ import org.eclipse.dataplane.domain.dataflow.DataFlow;
  */
 final class InvalidRequest {
 
+    static final String HTTPS_REQUIRED = "Data address endpoint must use HTTPS";
+
     private InvalidRequest() {}
+
+    static boolean isHttps(URI endpoint) {
+        return "https".equalsIgnoreCase(endpoint.getScheme());
+    }
 
     static Result<DataFlow> badRequest(String message) {
         return Result.failure(new BadRequestException(message));

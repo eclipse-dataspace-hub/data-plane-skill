@@ -154,6 +154,38 @@ class OnStartedActionTest {
         verifyNoInteractions(backend);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"http://receiver.example/data", "HTTP://receiver.example/data", "ftp://receiver.example/data", "/relative"})
+    void requiredHttpsRejectsOtherEndpointsWithoutWork(String endpoint) {
+        var httpsOnly = new OnStartedAction(backend, true);
+        var original = address(endpoint, false);
+        var flow = flow(HTTP_PULL_ENDPOINT_TYPE, original);
+        var snapshot = Snapshot.of(flow);
+        assertFailure(httpsOnly.action(flow), InvalidRequest.HTTPS_REQUIRED);
+        assertSame(original, flow.getDataAddress());
+        snapshot.assertUnchanged(flow);
+        verifyNoInteractions(backend);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://receiver.example/data", "HTTPS://receiver.example/data"})
+    void requiredHttpsAcceptsHttpsEndpoints(String endpoint) {
+        var httpsOnly = new OnStartedAction(backend, true);
+        var flow = flow(HTTP_PULL_ENDPOINT_TYPE, address(endpoint, false));
+        assertSuccess(httpsOnly.action(flow), flow);
+        verify(backend).submit(new BackendService.Job(flow.getId(), BackendService.Direction.PULL,
+                URI.create(endpoint)));
+        verifyNoMoreInteractions(backend);
+    }
+
+    @Test
+    void httpEndpointsAreAcceptedByDefault() {
+        var flow = flow(HTTP_PULL_ENDPOINT_TYPE, address("http://receiver.example/data", false));
+        assertSuccess(action.action(flow), flow);
+        verify(backend).submit(new BackendService.Job(flow.getId(), BackendService.Direction.PULL,
+                URI.create("http://receiver.example/data")));
+    }
+
     @Test
     void constructorRejectsNullBackend() {
         assertThrows(NullPointerException.class, () -> new OnStartedAction(null));

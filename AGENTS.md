@@ -48,10 +48,13 @@ profile, which is also the profile mapped in the requirements map. Other impleme
 a component-specific scheme; they do not need to satisfy `oauth2_client_credentials` in addition. The pinned TCK
 contains no authorization-profile scenarios: it sends one configured `Authorization` header to the data plane.
 
-The SDK or component version, implementation language, and toolchain are specific to each integration approach and
-are pinned in [examples/README.md](examples/README.md). An SDK or component version must be compatible with the shared
-baseline. Do not independently upgrade any pinned component without approval. An approach whose version is still
-marked [TODO] has no approved version: report this as a blocker before implementing against it.
+The SDK or component version, implementation language, and toolchain are specific to each integration approach. The
+versions in [examples/README.md](examples/README.md) and the example READMEs are the ones the examples were built and
+tested with; they are guidance, not requirements for a new data plane. The versions a new data plane uses are chosen
+by the person instructing the agent, and such instructions take precedence. Without them, use the example's versions
+and do not choose different ones on your own. Any SDK or component version must be compatible with the shared
+baseline. An approach whose version is still marked [TODO] has no tested version: ask which version to use before
+implementing against it. Do not upgrade the versions pinned in the examples themselves without approval.
 
 ## Choosing an integration approach
 
@@ -170,12 +173,15 @@ control-plane behavior only as context needed to understand those obligations; d
 - Do not infer normative requirements solely from examples or passing tests.
 - Keep changes focused; preserve unrelated user changes.
 - Surface errors explicitly. Do not hide failures behind success responses.
+- Use clear, concise failure messages; propagate failures and log those that cannot be returned to a caller. Follow
+  any error-reporting, exit-code or logging conventions given in your instructions.
 - Never commit credentials, tokens, or sensitive transfer data.
 - Use local fixtures and synthetic data for development.
 
 ## Development workflow
 
-1. Choose the integration approach and confirm its pinned version (see "Choosing an integration approach").
+1. Choose the integration approach (see "Choosing an integration approach") and confirm the versions to use (see
+   "Shared baseline").
 2. Identify the relevant requirements in the pinned specification.
 3. Determine which requirements the SDK or component handles and which the application must implement.
 4. Inspect relevant code, tests, and existing implementation patterns, starting with the approach's example.

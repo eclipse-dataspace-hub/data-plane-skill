@@ -30,7 +30,7 @@ public class PropertiesReader {
         }
 
         if (!Files.exists(Paths.get(fileLocation))) {
-            logger.log(System.Logger.Level.WARNING, "Configuration file %s not found, using default values or ENV...", fileLocation);
+            logger.log(System.Logger.Level.WARNING, "Configuration file {0} not found, using default values or ENV...", fileLocation);
             return emptyMap();
         }
 
@@ -42,7 +42,7 @@ public class PropertiesReader {
             properties.forEach((k, v) -> config.put(k.toString(), v.toString()));
             return config;
         } catch (IOException e) {
-            logger.log(System.Logger.Level.WARNING, "Error reading configuration file %s, using default values or ENV...", fileLocation);
+            logger.log(System.Logger.Level.WARNING, "Error reading configuration file {0}, using default values or ENV...", fileLocation);
             return emptyMap();
         }
     }

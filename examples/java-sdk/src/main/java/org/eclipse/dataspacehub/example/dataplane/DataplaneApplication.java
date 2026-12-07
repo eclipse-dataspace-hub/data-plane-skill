@@ -6,7 +6,9 @@ import org.eclipse.dataplane.port.DataPlaneRegistrationApiController;
 import org.eclipse.dataplane.port.DataPlaneSignalingApiController;
 import org.eclipse.dataspacehub.example.dataplane.backend.BackendService;
 import org.eclipse.dataspacehub.example.dataplane.config.ConfigProvider;
+import org.eclipse.dataspacehub.example.dataplane.config.HttpsRequirement;
 import org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration;
+import org.eclipse.dataspacehub.example.dataplane.config.TlsConfiguration;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnCompletedAction;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnPrepareAction;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnStartAction;
@@ -41,11 +43,13 @@ public class DataplaneApplication {
     public static void main(String[] args) {
         var configProvider = new ConfigProvider();
         var oauth = OAuthConfiguration.from(configProvider);
+        var tls = TlsConfiguration.from(configProvider).orElse(null);
 
         var id = configProvider.getOrDefault(CONFIG_KEY_ID, "workshop-test-dataplane");
         var port = configProvider.getOrDefault(CONFIG_KEY_PORT, String.valueOf(DEFAULT_PORT));
         var path = configProvider.getOrDefault(CONFIG_KEY_PATH, DEFAULT_PATH);
-        var url = configProvider.getOrDefault(CONFIG_KEY_URL, "http://localhost:" + port + path)
+        var scheme = tls != null ? "https" : "http";
+        var url = configProvider.getOrDefault(CONFIG_KEY_URL, scheme + "://localhost:" + port + path)
                 .replaceAll("/+$", "");
         if (!"https".equalsIgnoreCase(URI.create(url).getScheme())) {
             System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING,
@@ -56,6 +60,12 @@ public class DataplaneApplication {
         if (!"https".equalsIgnoreCase(URI.create(transferUrl).getScheme())) {
             System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING,
                     "Transfer URL does not use HTTPS as required by the HTTP Transfer Profile; HTTP is development-only");
+        }
+        var requireHttps = HttpsRequirement.from(configProvider, transferUrl);
+        if (!requireHttps) {
+            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING,
+                    "Received data addresses are not required to use HTTPS; set "
+                            + HttpsRequirement.REQUIRE_HTTPS + "=true outside local development");
         }
 
         var backend = new BackendService(transferUrl);
@@ -74,15 +84,15 @@ public class DataplaneApplication {
                     .profile("https://w3id.org/dspace-sig/profile/http-push")
                     .profile("https://w3id.org/dspace-sig/profile/http-pull")
                     .onPrepare(new OnPrepareAction(backend))
-                    .onStart(new OnStartAction(backend))
-                    .onStarted(new OnStartedAction(backend))
+                    .onStart(new OnStartAction(backend, requireHttps))
+                    .onStarted(new OnStartedAction(backend, requireHttps))
                     .onCompleted(new OnCompletedAction())
                     .onTerminate(new OnTerminateAction())
                     .build();
             backend.onCompleted(DataplaneApplication::notifyCompleted);
             backend.onErrored(DataplaneApplication::notifyErrored);
 
-            jettyManager.configureServer(Integer.parseInt(port), path);
+            jettyManager.configureServer(Integer.parseInt(port), path, tls);
             jettyManager.registerController(new DataPlaneSignalingApiController(dataplane));
             jettyManager.registerController(new DataPlaneRegistrationApiController(dataplane));
             jettyManager.registerController(new TransferController());
@@ -99,7 +109,7 @@ public class DataplaneApplication {
                 }
             }, "dataplane-shutdown"));
 
-            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.INFO, "Data plane started. Listening on port %s.", port);
+            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.INFO, "Data plane started. Listening on port {0}.", String.valueOf(port));
             doControlPlaneRegistration(configProvider);
         } catch (RuntimeException | Error failure) {
             try {
@@ -166,11 +176,11 @@ public class DataplaneApplication {
 
         var result = dataplane.registerOn(controlPlaneUrl);
         if (result.failed()) {
-            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING, "Control plane registration failed: %s", result.getException().getMessage());
+            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING, "Control plane registration at " + controlPlaneUrl + " failed", result.getException());
             return;
         }
 
-        System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.INFO, "Registered at control plane at %s.", controlPlaneUrl);
+        System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.INFO, "Registered at control plane at {0}.", controlPlaneUrl);
     }
 
 }

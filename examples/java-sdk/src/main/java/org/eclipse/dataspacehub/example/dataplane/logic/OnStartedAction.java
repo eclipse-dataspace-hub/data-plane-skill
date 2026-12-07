@@ -14,9 +14,18 @@ public class OnStartedAction implements OnStarted {
     static final String MISSING_PULL_ADDRESS = "Started notification for a pull transfer did not contain a data address";
 
     private final BackendService backend;
+    private final boolean requireHttps;
 
     public OnStartedAction(BackendService backend) {
+        this(backend, false);
+    }
+
+    /**
+     * @param requireHttps whether the pull source must be an HTTPS endpoint (HTTP Transfer Profile)
+     */
+    public OnStartedAction(BackendService backend, boolean requireHttps) {
         this.backend = Objects.requireNonNull(backend);
+        this.requireHttps = requireHttps;
     }
 
     @Override
@@ -44,6 +53,9 @@ public class OnStartedAction implements OnStarted {
                 endpoint = URI.create(address.endpoint());
             } catch (IllegalArgumentException error) {
                 return InvalidRequest.badRequest("Malformed data address endpoint", error);
+            }
+            if (requireHttps && !InvalidRequest.isHttps(endpoint)) {
+                return InvalidRequest.badRequest(InvalidRequest.HTTPS_REQUIRED);
             }
             backend.submit(new BackendService.Job(dataFlow.getId(), BackendService.Direction.PULL, endpoint));
             return Result.success(dataFlow);

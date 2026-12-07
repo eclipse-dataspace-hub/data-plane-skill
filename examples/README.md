@@ -40,6 +40,9 @@ component supports.
 
 ## Examples
 
+Versions listed below are the ones each example was built and tested with. They are guidance for a new data plane;
+the person instructing the agent decides which versions it uses (see the [shared baseline](../AGENTS.md#shared-baseline)).
+
 ### Java SDK
 
 | Aspect | Value |
@@ -47,9 +50,9 @@ component supports.
 | Approach | SDK-based |
 | Location | Local: [`java-sdk`](java-sdk/README.md); ledger: [`java-sdk/docs/requirements-ledger.md`](java-sdk/docs/requirements-ledger.md) |
 | SDK | [dataplane-sdk-java](https://github.com/eclipse-dataplane-core/dataplane-sdk-java), `v1.2.1` |
-| Toolchain | Java 21 or higher, Eclipse Temurin distribution, Gradle 9.5.1 or higher (wrapper included) |
+| Toolchain | Java 21 or higher (tested with Eclipse Temurin 25), Gradle wrapper 9.5.1; see [versions](java-sdk/README.md#2-versions-and-prerequisites) |
 | Signaling authorization | [`oauth2_client_credentials`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant) profile, chosen as a commonly used profile; mapped in the [requirements map](../docs/requirements-map.md#73-authorization-profile-oauth-2-client-credentials) |
-| Stand-in backend | HTTP push and pull, both roles; follows the shared definition except HTTPS ([development-only deviation](java-sdk/README.md#deviations-from-the-stand-in-backend)) |
+| Stand-in backend | HTTP push and pull, both roles; follows the shared definition; HTTPS is optional and off by default ([development-only deviation](java-sdk/README.md#deviations-from-the-stand-in-backend)) |
 | Conformance | `./tck/run-tck.sh` with the [shared TCK setup](../tck/README.md); 8 of 28 scenarios pass ([gaps](java-sdk/README.md#recorded-tck-result)) |
 
 Notes:
