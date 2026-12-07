@@ -23,6 +23,7 @@ It is not a control-plane implementation; production control-plane functionality
 | [`examples/java-sdk/docs/requirements-ledger.md`](examples/java-sdk/docs/requirements-ledger.md) | How the Java example addresses the requirements map: SDK support, implementation, evidence, and status. |
 | [`examples/siglet-file-sharing`](examples/siglet-file-sharing/README.md) | Example of a Siglet-based data path, referencing the external file sharing app and its JAD deployment, with a Docker Compose TCK run of the pinned Siglet image. |
 | [`tck/README.md`](tck/README.md) | Shared Docker Compose setup for running the pinned TCK against any implementation, and how to add it. |
+| [`tck/scenario-map.md`](tck/scenario-map.md) | Pinned TCK scenarios mapped to requirement IDs, known TCK issues, and requirements the TCK does not exercise. |
 
 ## Pinned baseline
 

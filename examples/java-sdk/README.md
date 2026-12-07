@@ -335,8 +335,10 @@ security/renewal remain unsupported; applicable failures must not be filtered ou
 | Logs of the other Compose services | `build/reports/tck/sut.log`, `oauth.log`, `setup.log` |
 
 The runner redacts JWT-shaped strings and `Bearer` values in all logs, but they remain local development
-artifacts. Archive reviewed, non-sensitive reports before running `clean` or starting another run, which
-overwrites them.
+artifacts: they are overwritten by the next run or `clean` and are not committed. The reviewed result is recorded
+in [Recorded TCK result](#recorded-tck-result), following the rule in
+[AGENTS.md](../../AGENTS.md#recording-conformance-results); [`../../tck/scenario-map.md`](../../tck/scenario-map.md)
+relates the scenarios to requirement IDs.
 
 ### Running the TCK
 
@@ -522,21 +524,29 @@ This output is not redacted; review it before sharing.
 
 #### Recorded TCK result
 
-A local run on 2026-11-30 against this example (SDK `v1.2.1`, image `1.3.3`, with `./tck/run-tck.sh` and,
-equally, with [a SUT outside Compose](#running-against-a-sut-outside-compose)) passed **8 of 28** scenarios, after accepting
-pull started notifications without DataAddress and returning HTTP 400 for invalid input (an earlier run the
-same day passed 6). Failures are documented gaps, not filtered out. Causes marked *inferred* come from reading
-the code, because SDK 1.2.1 returns failed actions as an HTML error response without logging the cause.
+| Field | Value |
+| --- | --- |
+| Date | 2026-11-30 |
+| Platform | Linux x86_64, Docker with Compose |
+| Versions | Java SDK `v1.2.1`, TCK image `eclipsedataspacetck/dps-tck-runtime:1.3.3`, `ghcr.io/navikt/mock-oauth2-server:7.0.2` |
+| Execution | `./tck/run-tck.sh`; equally with [a SUT outside Compose](#running-against-a-sut-outside-compose) |
+| Non-default TCK parameters | None |
+| Result | **8 of 28** passed |
 
-| Scenarios | Result | Cause |
-| --- | --- | --- |
-| `DP_P_PULL` 01-01, 01-02; `DP_C_PULL` 01-01, 01-02; `DP_C_PUSH` 01-01, 01-02, 03-01; `DP_C_HTTP_PULL` 01-01 | Passed | |
-| `DP_P_PULL`, `DP_P_PUSH`, `DP_C_PULL`, `DP_C_PUSH` 04-01 | Failed | Asynchronous prepare/start (202 + PREPARING/STARTING) is not implemented; the example is synchronous-only. |
-| `DP_P_PULL`, `DP_C_PULL`, `DP_C_PUSH` 02-01, 02-02 | Failed | HTTP 500 on `/suspend`: no `onSuspend` handler (suspension/resumption is not implemented). |
-| `DP_C_PULL` 03-01 | Failed | Timeout waiting for the `completed` callback. The TCK sends no `dataAddress` and expects the consumer to complete the pull transfer anyway; the example deliberately treats a pull without source address as failed and sends `errored` instead (the TCK answers it with 404, so the flow stays STARTED). The specification does not define what a consumer transfers without a source address; this is an open conflict between the TCK and the example's design. |
-| `DP_P_PUSH` 01-01, 01-02, 02-01, 02-02, 03-01 | Failed | HTTP 400 on `/start`: the TCK's push start address does not conform to the HTTP profile, so the example rejects it by design. See [Provider push and the TCK](#provider-push-and-the-tck). |
-| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | Failed | `authType must be bearer`: token-protected HTTPS pull addresses and token renewal are not implemented. |
-| `DP_C_HTTP_PULL` 02-01 | Failed | The consumer does not reject an http-pull DataAddress without token-renewal properties. |
+The run followed changes that accept pull started notifications without DataAddress and return HTTP 400 for invalid
+input (an earlier run the same day passed 6). Failures are documented gaps, not filtered out. Causes marked *inferred*
+come from reading the code, because SDK 1.2.1 returns failed actions as an HTML error response without logging the
+cause. Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-results).
+
+| Scenarios | Result | Classification | Cause |
+| --- | --- | --- | --- |
+| `DP_P_PULL` 01-01, 01-02; `DP_C_PULL` 01-01, 01-02; `DP_C_PUSH` 01-01, 01-02, 03-01; `DP_C_HTTP_PULL` 01-01 | Passed | | |
+| `DP_P_PULL`, `DP_P_PUSH`, `DP_C_PULL`, `DP_C_PUSH` 04-01 | Failed | Unsupported optional feature | Asynchronous prepare/start (202 + PREPARING/STARTING, DPS-STM-010 MAY) is not implemented; the example is synchronous-only. |
+| `DP_P_PULL`, `DP_C_PULL`, `DP_C_PUSH` 02-01, 02-02 | Failed | Implementation defect | HTTP 500 on `/suspend`: no `onSuspend` handler (suspension/resumption is not implemented). |
+| `DP_C_PULL` 03-01 | Failed | TCK/specification conflict | Timeout waiting for the `completed` callback. The TCK sends no `dataAddress` and expects the consumer to complete the pull transfer anyway; the example deliberately treats a pull without source address as failed and sends `errored` instead (the TCK answers it with 404, so the flow stays STARTED). The specification does not define what a consumer transfers without a source address; this is an open conflict between the TCK and the example's design. |
+| `DP_P_PUSH` 01-01, 01-02, 02-01, 02-02, 03-01 | Failed | TCK/specification conflict | HTTP 400 on `/start`: the TCK's push start address does not conform to the HTTP profile, so the example rejects it by design. See [Provider push and the TCK](#provider-push-and-the-tck). |
+| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | Failed | Implementation defect | `authType must be bearer`: token-protected HTTPS pull addresses and token renewal are not implemented. |
+| `DP_C_HTTP_PULL` 02-01 | Failed | Implementation defect | The consumer does not reject an http-pull DataAddress without token-renewal properties. |
 
 Missing handlers (suspension) still produce HTTP 500.
 
@@ -547,7 +557,7 @@ This is a known gap in TCK coverage, not a defect in the example:
 
 - In the `/start` DataAddress, the TCK hardcodes endpointType `https://w3id.org/idsa/v4.1/HTTP` and uses its
   plain-HTTP callback root as the `endpoint`. Only the `profile` value is configurable (for example
-  `DP_P_PUSH_PROFILE`); the DataAddress is not.
+  `DP_P_PUSH_01_01_PROFILE`); the DataAddress is not.
 - The [HTTP profile](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#endpoint-type-and-dataaddress)
   requires endpointType `https://w3id.org/dspace-sig/profile/http-push` for push transfers. The example therefore
   rejects the TCK's address with HTTP 400. Accepting the IDSA type only to pass the TCK would be a workaround that
@@ -563,10 +573,6 @@ requires asynchronous startup, which is not implemented. Consumer push (`DP_C_PU
 the data plane under test supplies the address. Re-evaluate when a TCK release with HTTP push scenarios is adopted
 as an approved baseline upgrade.
 Even a future passing suite would not by itself establish production readiness or full RC4/profile conformance.
-
-[TODO]: Define an archive naming convention recording baseline, scenario IDs, execution time
-and outcome. Map actual results to requirement IDs; keep environment failures separate from
-implementation failures. Do not archive unreviewed logs.
 
 ## 7. Failure reporting and exit behavior
 

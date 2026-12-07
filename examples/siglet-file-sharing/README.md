@@ -243,16 +243,25 @@ choices, each needed by Siglet rather than by the TCK alone:
 
 ### Recorded TCK result
 
-Run on 2026-12-07 on Linux: **9/28 passed**.
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-07 |
+| Platform | Linux x86_64, Docker with Compose |
+| Versions | Siglet `ghcr.io/eclipse-dataplane-core/siglet:0.1.7`, TCK image `eclipsedataspacetck/dps-tck-runtime:1.3.3`, `hashicorp/vault:2.2.2`, `ghcr.io/navikt/mock-oauth2-server:7.0.2` |
+| Execution | `./tck/run-tck.sh` |
+| Non-default TCK parameters | `DP_*_PULL_*_PROFILE` = `https://w3id.org/dspace-sig/profile/http-pull` for the 11 base pull scenarios, because Siglet only knows the configured profile URI; see [known TCK issue 3](../../tck/scenario-map.md#known-tck-issues). `counterparty.id` = the TCK's client DID, so that token renewal accepts the TCK as the flow's counterparty. |
+| Result | **9 of 28** passed |
 
-| Scenarios | Result | Cause |
-| --- | --- | --- |
-| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02; `DP_C_HTTP_PULL` 01-01, 02-01 | Passed | HTTP-profile DataAddress, token renewal and rejection of invalid renewals and addresses. |
-| `DP_P_PULL` 01-01, 01-02, 02-01; `DP_C_PULL` 01-01 | Passed | Synchronous start, prepare, started notification, completion, termination, suspension and resumption. |
-| `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-01, 02-02 | Failed | HTTP 500 on `/terminate` or `/suspend` when the flow has no stored token: after a suspension already revoked it, or on the consumer after a started notification without DataAddress. Siglet reports `Failed to remove token: Token not found`. |
-| `DP_C_PULL` 03-01 | Failed | Expects a COMPLETED callback; Siglet sends no callbacks. |
-| `DP_P_PULL` 04-01; `DP_C_PULL` 04-01 | Failed | Expect asynchronous start or prepare (HTTP 202 and a callback); Siglet completes them synchronously. |
-| `DP_P_PUSH` (6), `DP_C_PUSH` (6) | Failed | HTTP 500 `Data flow handler cannot handle this flow`: Siglet supports no push transfer type. |
+Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-results).
+
+| Scenarios | Result | Classification | Cause |
+| --- | --- | --- | --- |
+| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02; `DP_C_HTTP_PULL` 01-01, 02-01 | Passed | | HTTP-profile DataAddress, token renewal and rejection of invalid renewals and addresses. |
+| `DP_P_PULL` 01-01, 01-02, 02-01; `DP_C_PULL` 01-01 | Passed | | Synchronous start, prepare, started notification, completion, termination, suspension and resumption. |
+| `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-01, 02-02 | Failed | SDK or component limitation | HTTP 500 on `/terminate` or `/suspend` when the flow has no stored token: after a suspension already revoked it, or on the consumer after a started notification without DataAddress. Siglet reports `Failed to remove token: Token not found`. |
+| `DP_C_PULL` 03-01 | Failed | SDK or component limitation | Expects a COMPLETED callback; Siglet sends no callbacks. |
+| `DP_P_PULL` 04-01; `DP_C_PULL` 04-01 | Failed | Unsupported optional feature | Expect asynchronous start or prepare (HTTP 202 and a callback); Siglet completes them synchronously. |
+| `DP_P_PUSH` (6), `DP_C_PUSH` (6) | Failed | Unsupported optional feature | HTTP 500 `Data flow handler cannot handle this flow`: Siglet supports no push transfer type. |
 
 Unsupported transfer types and the missing-token failures are reported as HTTP 500 rather than 4xx. Without the
 `_PROFILE` parameters, the run passes 5/28: the generic pull scenarios fail with the same HTTP 500 as push.
