@@ -35,12 +35,12 @@ is Siglet's runtime reference.
 | DPS-CON-001 | Partial: pull only. Handler `handle_flow` returns the configured provider endpoint with token properties on `/start` (`tokenSource = provider`). With `tokenSource = client`, `on_prepare` issues the token on the consumer side for a consumer-supplied endpoint instead, but Siglet moves no data, so push needs another component. | Provides the pull endpoint `GET /api/dataplane/files`. | TCK run: `DP_P_PULL` 01-01 and all `DP_P_HTTP_PULL`/`DP_C_HTTP_PULL` scenarios passed; all push scenarios fail (HTTP 500). | Unresolved |
 | DPS-CON-002 | Not handled: Siglet has no notion of transfer end and sends no completion. | Serves one file per request; does not track or report the end of a transfer. | None. | Unresolved |
 | DPS-API-003 | Handled for synchronous preparation: handler `on_prepare` returns PREPARED; the SDK returns it synchronously. Status code mapping not inspected. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-007 | Handled for synchronous startup: handler `on_start` returns STARTED with the DataAddress. Status code mapping not inspected. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-011 | Partial: router exposes `/started`; handler `on_started` stores the provider token for the consumer application when a DataAddress is present and accepts a notification without one. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-016 | Partial: router exposes `/suspend`; handler `on_suspend` revokes the flow's token and fails with HTTP 500 if no token is stored. | None; locally verified tokens stay valid until expiry. | TCK run: `DP_P_PULL` 02-01 passed; `DP_C_PULL` 02-01 and 02-02 failed (HTTP 500, token not found). | Unresolved |
-| DPS-API-018 | Partial: router exposes `/resume`; Siglet uses the SDK handler's default `on_resume`, which returns STARTED without issuing a new token. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-020 | Partial: router exposes `/terminate`; handler `on_terminate` revokes the token and fails with HTTP 500 if no token is stored. | None; locally verified tokens stay valid until expiry. | TCK run: `DP_P_PULL` 01-02 passed; `DP_P_PULL` 02-02 and `DP_C_PULL` 01-02 failed (HTTP 500, token not found). | Unresolved |
-| DPS-API-022 | Partial: router exposes `/completed`; Siglet uses the SDK handler's default `on_completed` (no action). | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
+| DPS-API-006 | Handled for synchronous startup: handler `on_start` returns STARTED with the DataAddress. Status code mapping not inspected. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
+| DPS-API-010 | Partial: router exposes `/started`; handler `on_started` stores the provider token for the consumer application when a DataAddress is present and accepts a notification without one. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
+| DPS-API-013 | Partial: router exposes `/suspend`; handler `on_suspend` revokes the flow's token and fails with HTTP 500 if no token is stored. | None; locally verified tokens stay valid until expiry. | TCK run: `DP_P_PULL` 02-01 passed; `DP_C_PULL` 02-01 and 02-02 failed (HTTP 500, token not found). | Unresolved |
+| DPS-API-015 | Partial: router exposes `/resume`; Siglet uses the SDK handler's default `on_resume`, which returns STARTED without issuing a new token. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
+| DPS-API-017 | Partial: router exposes `/terminate`; handler `on_terminate` revokes the token and fails with HTTP 500 if no token is stored. | None; locally verified tokens stay valid until expiry. | TCK run: `DP_P_PULL` 01-02 passed; `DP_P_PULL` 02-02 and `DP_C_PULL` 01-02 failed (HTTP 500, token not found). | Unresolved |
+| DPS-API-019 | Partial: router exposes `/completed`; Siglet uses the SDK handler's default `on_completed` (no action). | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
 | DPS-CB-004 | Not handled: Siglet does not call the SDK's callback functions (`notify_*`), so it never signals COMPLETED. | None. | TCK run: `DP_C_PULL` 03-01 failed (no COMPLETED callback). | Not implemented |
 
 Use component support values `Handled`, `Partial`, `Application-owned`, `Not handled`, `Conflict`, or `Unresolved`.
@@ -72,7 +72,7 @@ All 28 scenarios run; the generic pull scenarios get the HTTP-pull profile URI t
 TCK run (2026-12-07, synthetic data): **9/28 passed** (`DP_P_PULL` 01-01, 01-02, 02-01; `DP_C_PULL` 01-01;
 `DP_P_HTTP_PULL` 01-01, 02-01, 02-02; `DP_C_HTTP_PULL` 01-01, 02-01). Failure causes are listed in the
 [example README](../README.md#recorded-tck-result): HTTP 500 on terminate/suspend without a stored token
-(DPS-API-016/020), no COMPLETED callback (DPS-CB-004), no asynchronous prepare/start (DPS-API-002/006), and no push.
+(DPS-API-013/017), no COMPLETED callback (DPS-CB-004), no asynchronous prepare/start (DPS-API-002/005), and no push.
 The run exercises Siglet only, not the file sharing app's data path.
 Raw reports are written to `examples/siglet-file-sharing/build/reports/tck/` and are not committed.
 
@@ -81,7 +81,7 @@ Raw reports are written to `examples/siglet-file-sharing/build/reports/tck/` and
 Derived from the 2026-12-07 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
 under every requirement it maps to, although it usually fails at one step; the
 [recorded result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on
-DPS-API-024 and DPS-MSG-019 (status polling) and on accepting the TCK's message fields. Requirements not listed have
+DPS-API-020 and DPS-MSG-018 (status polling) and on accepting the TCK's message fields. Requirements not listed have
 no TCK evidence. No status is promoted: Siglet's status codes were not inspected, and the passed scenarios do not
 check them. The passed `DP_P_HTTP_PULL` and `DP_C_HTTP_PULL` scenarios are also evidence for the HTTP and Token
 Renewal profiles, which the requirements map does not map.
@@ -89,32 +89,29 @@ Renewal profiles, which the requirements map does not map.
 | Requirement ID | Passed | Failed |
 | --- | --- | --- |
 | DPS-STM-002 | `DP_C_PULL` 01-01 | – |
-| DPS-STM-003 | `DP_P_PULL` 01-01 | – |
-| DPS-STM-004 | `DP_P_PULL` 02-01 | `DP_P_PULL` 02-02; `DP_C_PULL` 02-01, 02-02; `DP_P_PUSH` 02-01, 02-02; `DP_C_PUSH` 02-01, 02-02 |
-| DPS-STM-005 | `DP_P_PULL` 01-01 | `DP_C_PUSH` 03-01 |
-| DPS-STM-006 | `DP_P_PULL` 01-02 | `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-02; `DP_P_PUSH` 01-02, 02-02; `DP_C_PUSH` 01-02, 02-02 |
-| DPS-STM-010 | – | `DP_P_PULL` 04-01; `DP_C_PULL` 04-01; `DP_P_PUSH` 04-01; `DP_C_PUSH` 04-01 |
-| DPS-STM-012 | `DP_P_PULL` 01-01; `DP_C_PULL` 01-01 | – |
-| DPS-SEQ-002 | – | `DP_C_PUSH` 01-01 |
-| DPS-SEQ-003 | – | `DP_P_PUSH` 01-01 |
-| DPS-SEQ-004 | `DP_P_PULL` 01-01; `DP_P_HTTP_PULL` 01-01; `DP_C_HTTP_PULL` 01-01 | – |
-| DPS-SEQ-005 | – | `DP_C_PULL` 03-01; `DP_P_PUSH` 03-01 |
-| DPS-SEQ-006 | – | `DP_P_PULL` 04-01; `DP_C_PULL` 04-01; `DP_P_PUSH` 04-01; `DP_C_PUSH` 04-01 |
-| DPS-SEQ-007 | `DP_P_PULL` 02-01 | `DP_C_PULL` 02-01; `DP_P_PUSH` 02-01; `DP_C_PUSH` 02-01 |
+| DPS-STM-003 | `DP_C_PULL` 01-01 | – |
+| DPS-STM-004 | `DP_P_PULL` 01-01 | – |
+| DPS-STM-005 | `DP_P_PULL` 02-01 | `DP_P_PULL` 02-02; `DP_C_PULL` 02-01, 02-02; `DP_P_PUSH` 02-01, 02-02; `DP_C_PUSH` 02-01, 02-02 |
+| DPS-STM-006 | `DP_P_PULL` 01-01 | `DP_C_PUSH` 03-01 |
+| DPS-STM-007 | `DP_P_PULL` 01-02 | `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-02; `DP_P_PUSH` 01-02, 02-02; `DP_C_PUSH` 01-02, 02-02 |
+| DPS-STM-011 | – | `DP_P_PULL` 04-01; `DP_C_PULL` 04-01; `DP_P_PUSH` 04-01; `DP_C_PUSH` 04-01 |
+| DPS-STM-013 | `DP_P_PULL` 01-01; `DP_C_PULL` 01-01 | – |
+| DPS-SEQ-001 | – | `DP_C_PUSH` 01-01 |
+| DPS-SEQ-002 | – | `DP_P_PUSH` 01-01 |
+| DPS-SEQ-003 | `DP_P_PULL` 01-01; `DP_P_HTTP_PULL` 01-01; `DP_C_HTTP_PULL` 01-01 | – |
+| DPS-SEQ-004 | – | `DP_C_PULL` 03-01; `DP_P_PUSH` 03-01 |
 | DPS-API-001 | `DP_C_PULL` 01-01; `DP_C_HTTP_PULL` 01-01 | `DP_C_PULL` 01-02; `DP_C_PUSH` 01-01 |
 | DPS-API-002 | – | `DP_C_PULL` 04-01; `DP_C_PUSH` 04-01 |
 | DPS-API-003 | `DP_C_PULL` 01-01; `DP_C_HTTP_PULL` 01-01 | `DP_C_PUSH` 01-01 |
-| DPS-API-005 | `DP_P_PULL` 01-01, 01-02; `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | `DP_P_PUSH` 01-01 |
-| DPS-API-006 | – | `DP_P_PULL` 04-01; `DP_P_PUSH` 04-01 |
-| DPS-API-007 | `DP_P_PULL` 01-01, 01-02; `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | `DP_P_PUSH` 01-01 |
-| DPS-API-009 | – | `DP_P_PUSH` 01-01 |
-| DPS-API-011 | `DP_C_PULL` 01-01; `DP_C_HTTP_PULL` 01-01, 02-01 | `DP_C_PULL` 01-02, 02-01, 02-02; `DP_C_PUSH` 01-01 |
-| DPS-API-014 | – | `DP_C_PUSH` 01-01 |
-| DPS-API-016 | `DP_P_PULL` 02-01 | `DP_P_PULL` 02-02; `DP_C_PULL` 02-01, 02-02; `DP_P_PUSH` 02-01, 02-02; `DP_C_PUSH` 02-01, 02-02 |
-| DPS-API-018 | `DP_P_PULL` 02-01 | `DP_C_PULL` 02-01; `DP_P_PUSH` 02-01; `DP_C_PUSH` 02-01 |
-| DPS-API-020 | `DP_P_PULL` 01-02 | `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-02; `DP_P_PUSH` 01-02, 02-02; `DP_C_PUSH` 01-02, 02-02 |
-| DPS-API-022 | `DP_P_PULL` 01-01 | `DP_C_PUSH` 03-01 |
-| DPS-API-023 | `DP_P_PULL` 01-01 | `DP_C_PUSH` 03-01 |
+| DPS-API-004 | `DP_P_PULL` 01-01, 01-02; `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | `DP_P_PUSH` 01-01 |
+| DPS-API-005 | – | `DP_P_PULL` 04-01; `DP_P_PUSH` 04-01 |
+| DPS-API-006 | `DP_P_PULL` 01-01, 01-02; `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | `DP_P_PUSH` 01-01 |
+| DPS-API-008 | – | `DP_P_PUSH` 01-01 |
+| DPS-API-010 | `DP_C_PULL` 01-01; `DP_C_HTTP_PULL` 01-01, 02-01 | `DP_C_PULL` 01-02, 02-01, 02-02; `DP_C_PUSH` 01-01 |
+| DPS-API-013 | `DP_P_PULL` 02-01 | `DP_P_PULL` 02-02; `DP_C_PULL` 02-01, 02-02; `DP_P_PUSH` 02-01, 02-02; `DP_C_PUSH` 02-01, 02-02 |
+| DPS-API-015 | `DP_P_PULL` 02-01 | `DP_C_PULL` 02-01; `DP_P_PUSH` 02-01; `DP_C_PUSH` 02-01 |
+| DPS-API-017 | `DP_P_PULL` 01-02 | `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-02; `DP_P_PUSH` 01-02, 02-02; `DP_C_PUSH` 01-02, 02-02 |
+| DPS-API-019 | `DP_P_PULL` 01-01 | `DP_C_PUSH` 03-01 |
 | DPS-CB-002 | – | `DP_C_PULL` 04-01; `DP_C_PUSH` 04-01 |
 | DPS-CB-003 | – | `DP_P_PULL` 04-01; `DP_P_PUSH` 04-01 |
 | DPS-CB-004 | – | `DP_C_PULL` 03-01; `DP_P_PUSH` 03-01 |

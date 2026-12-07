@@ -111,7 +111,7 @@ without one (**200 / STARTED**); having nothing to fetch, it asks the backend to
 as failed, which leads to an `errored` callback and TERMINATED.
 
 Invalid input is rejected with **HTTP 400**: an unsupported or missing profile, a pull `/start`
-carrying a DataAddress (DPS-API-010), a missing, foreign-typed or malformed push address on `/start`,
+carrying a DataAddress (DPS-API-009), a missing, foreign-typed or malformed push address on `/start`,
 and an invalid pull address on `/started`. SDK 1.2.1 maps every action failure to HTTP 500 except
 JAX-RS `WebApplicationException`s, which it returns unchanged, and its exception mapper cannot be
 replaced. The actions therefore return `jakarta.ws.rs.BadRequestException` (see `InvalidRequest`);
@@ -652,7 +652,7 @@ cause. Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-
 | Scenarios | Result | Classification | Cause |
 | --- | --- | --- | --- |
 | `DP_P_PULL` 01-01, 01-02; `DP_C_PULL` 01-01, 01-02; `DP_C_PUSH` 01-01, 01-02, 03-01; `DP_C_HTTP_PULL` 01-01 | Passed | | |
-| `DP_P_PULL`, `DP_P_PUSH`, `DP_C_PULL`, `DP_C_PUSH` 04-01 | Failed | Unsupported optional feature | Asynchronous prepare/start (202 + PREPARING/STARTING, DPS-STM-010 MAY) is not implemented; the example is synchronous-only. |
+| `DP_P_PULL`, `DP_P_PUSH`, `DP_C_PULL`, `DP_C_PUSH` 04-01 | Failed | Unsupported optional feature | Asynchronous prepare/start (202 + PREPARING/STARTING, DPS-STM-011 MAY) is not implemented; the example is synchronous-only. |
 | `DP_P_PULL`, `DP_C_PULL`, `DP_C_PUSH` 02-01, 02-02 | Failed | Implementation defect | HTTP 500 on `/suspend`: no `onSuspend` handler (suspension/resumption is not implemented). |
 | `DP_C_PULL` 03-01 | Failed | TCK/specification conflict | Timeout waiting for the `completed` callback. The TCK sends no `dataAddress` and expects the consumer to complete the pull transfer anyway; the example deliberately treats a pull without source address as failed and sends `errored` instead (the TCK answers it with 404, so the flow stays STARTED). The specification does not define what a consumer transfers without a source address; this is an open conflict between the TCK and the example's design. |
 | `DP_P_PUSH` 01-01, 01-02, 02-01, 02-02, 03-01 | Failed | TCK/specification conflict | HTTP 400 on `/start`: the TCK's push start address does not conform to the HTTP profile, so the example rejects it by design. See [Provider push and the TCK](#provider-push-and-the-tck). |
