@@ -656,8 +656,8 @@ cause. Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-
 | `DP_P_PULL`, `DP_C_PULL`, `DP_C_PUSH` 02-01, 02-02 | Failed | Implementation defect | HTTP 500 on `/suspend`: no `onSuspend` handler (suspension/resumption is not implemented). |
 | `DP_C_PULL` 03-01 | Failed | TCK/specification conflict | Timeout waiting for the `completed` callback. The TCK sends no `dataAddress` and expects the consumer to complete the pull transfer anyway; the example deliberately treats a pull without source address as failed and sends `errored` instead (the TCK answers it with 404, so the flow stays STARTED). The specification does not define what a consumer transfers without a source address; this is an open conflict between the TCK and the example's design. |
 | `DP_P_PUSH` 01-01, 01-02, 02-01, 02-02, 03-01 | Failed | TCK/specification conflict | HTTP 400 on `/start`: the TCK's push start address does not conform to the HTTP profile, so the example rejects it by design. See [Provider push and the TCK](#provider-push-and-the-tck). |
-| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | Failed | Implementation defect | `authType must be bearer`: token-protected HTTPS pull addresses and token renewal are not implemented. |
-| `DP_C_HTTP_PULL` 02-01 | Failed | Implementation defect | The consumer does not reject an http-pull DataAddress without token-renewal properties. |
+| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | Failed | Unsupported optional feature | `authType must be bearer`: the pull address carries no access token (optional, DPS-HTTP-005), and the optional Token Renewal profile is not implemented. The TCK requires both; see [known TCK issue 6](../../tck/scenario-map.md#known-tck-issues). |
+| `DP_C_HTTP_PULL` 02-01 | Failed | TCK/specification conflict | The consumer accepts an http-pull DataAddress without Token Renewal properties, which the HTTP profile allows; the TCK expects a rejection ([known TCK issue 6](../../tck/scenario-map.md#known-tck-issues)). |
 
 Missing handlers (suspension) still produce HTTP 500.
 

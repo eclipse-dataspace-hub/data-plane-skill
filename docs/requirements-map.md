@@ -13,9 +13,10 @@ belong in a separate ledger maintained by each implementation, keyed by the requ
 
 The baseline also pins profiles commit
 [`cec9098523cdb1e955d848aa299e6b0d26bb57bb`](https://github.com/eclipse-dataplane-signaling/profiles/tree/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications)
-and maps the `oauth2_client_credentials` authorization profile in section 7.4; the rest of the profiles inventory,
-including the `oauth2_token_exchange` authorization profile, remains unmapped. Authorization profiles are optional, so
-section 7.4 applies only to implementations that select that profile.
+and maps two optional parts of it: the `oauth2_client_credentials` authorization profile in section 7.4, and the HTTP
+transfer profile with the Token Renewal and Access Token Claims profiles in section 8. Both sections apply only to
+implementations that select those profiles. The rest of the profiles inventory, including the `oauth2_token_exchange`
+authorization profile and the rules for authoring transfer profiles, remains unmapped.
 
 Coverage includes the full supplied signaling document: concepts, states, messaging, incoming data-plane endpoints,
 outgoing control-plane calls, and registration. Local referenced schemas were inspected as well. Referenced DSP
@@ -298,7 +299,88 @@ Source: the baseline profiles commit's
 | DPS-OAUTH-006 | [Token claims][p-oauth-claims] | MUST | The access token MUST be a JWT and MUST contain `iss`, `sub`, `aud` (identifier of the receiving plane), `iat`, and `exp`. | Incoming and issued tokens. | Reject tokens missing each required claim and tokens whose `aud` does not identify the receiving plane. |
 | DPS-OAUTH-007 | [Token claims][p-oauth-claims] | SHOULD | Tokens SHOULD contain `jti`; receiving parties SHOULD use it to detect and reject replayed tokens. | Incoming and issued tokens. | Replay a token with the same `jti` and check rejection, or document why replay detection is omitted. |
 
-## 8. Referenced DSP schema constraints
+## 8. Transfer profile: HTTP
+
+Source: the baseline profiles commit's [HTTP Transfer Profile][p-http] and the two profiles it references,
+[Token Renewal][p-renewal] and [Access Token Claims][p-atc]. Transfer profiles are selected per implementation; these
+entries apply only to implementations that support `https://w3id.org/dspace-sig/profile/http-push` or
+`https://w3id.org/dspace-sig/profile/http-pull`. Token Renewal (section 8.2) and Access Token Claims (section 8.3) are
+optional under the HTTP profile and apply only when used.
+
+The HTTP profile governs the data path, not the signaling API: it defines the DataAddress that the signaling messages
+carry and the HTTP API that the address points to. HTTPS for the signaling API itself is described in DPS-MSG-001.
+
+The profiles use these roles, which this section keeps:
+
+- **Issuing party**: the data plane that generates the DataAddress, or an authorization server acting on its behalf;
+  the provider for pull (DPS-SEQ-003) and the consumer for push (DPS-SEQ-001).
+- **Requesting party**: the party that uses the DataAddress and presents its token; the consumer for pull and the
+  provider for push.
+- **Receiving application**: the service behind the DataAddress `endpoint` that validates the token and serves the
+  request. It may be the issuing data plane itself or a separate service.
+
+The profiles' references to the signaling specification point to its `HEAD` version; the pinned RC4 signaling
+specification remains authoritative (Q-04). The profile documents also define how new transfer profiles are authored
+and registered; those rules address profile authors, not data planes, and are not mapped.
+
+### 8.1 HTTP profile
+
+| ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
+| --- | --- | --- | --- | --- | --- |
+| DPS-HTTP-001 | [Transfer profiles][p-http-profiles] | Contract / MUST NOT | Advertise `https://w3id.org/dspace-sig/profile/http-push` and/or `https://w3id.org/dspace-sig/profile/http-pull` in the registration `profiles` (DPS-REG-007); the same values arrive as `profile` in prepare and start (DPS-MSG-010). Do not advertise a value for a direction that is not supported. | Data planes supporting this profile. | Check advertised values against the directions actually implemented. |
+| DPS-HTTP-002 | [Endpoint type and DataAddress][p-http-address] | MUST | The DataAddress `endpointType` MUST be `https://w3id.org/dspace-sig/profile/http-pull` for a pull transfer and `https://w3id.org/dspace-sig/profile/http-push` for a push transfer. | Issuing party. | Check the endpoint type of generated pull and push addresses. |
+| DPS-HTTP-003 | [HTTP profile][p-http] and [endpoint type and DataAddress][p-http-address] | MUST | Serve the exposed data API over HTTPS; the DataAddress `endpoint` MUST be a valid HTTP URL using the HTTPS scheme. | Issuing party and receiving application. | Check the scheme of generated addresses and the TLS deployment of the data API. |
+| DPS-HTTP-004 | [Endpoint type and DataAddress][p-http-address] | MUST | A party receiving a DataAddress MUST reject it if its `endpoint` does not use the HTTPS scheme. The exact rejection response is not specified (Q-05). | Requesting party: consumer started notification for pull, provider start for push. | Send an `http://` address and check that it is rejected and no transfer begins. |
+| DPS-HTTP-005 | [Endpoint type and DataAddress][p-http-address] | Contract / MUST | `authorization` is an optional access token that the requesting party presents to the API at `endpoint`; it is opaque to the requesting party. If `authorization` is present, `authType` MUST be present. Implementations MUST support `authType` `bearer`, presenting the token in the HTTP `Authorization` header as defined in RFC 6750. | Issuing party, requesting party, and receiving application. | Check that generated tokens carry `authType`, that `bearer` tokens are presented in the `Authorization` header, and that the receiving application enforces them. |
+| DPS-HTTP-006 | [Endpoint type and DataAddress][p-http-address] | MUST | A receiving party MUST ignore DataAddress properties that are defined neither by this profile nor by a profile it references. | Parties receiving an HTTP-profile DataAddress. | Add an unknown endpoint property and check that the address is still accepted. |
+| DPS-HTTP-007 | [Pull][p-http-pull] | MUST | For pull, the provider generates the DataAddress at STARTED, as described in DPS-SEQ-003; its `endpoint` MUST be the HTTPS URL of the provider API from which the consumer retrieves data. The consumer retrieves data by issuing HTTP requests to `endpoint`, presenting the token as described in DPS-HTTP-005. | Provider and consumer pull. | Retrieve data from the generated endpoint with and without a valid token. |
+| DPS-HTTP-008 | [Push][p-http-push] | MUST | For push, the consumer generates the DataAddress at PREPARED, as described in DPS-SEQ-001; its `endpoint` MUST be the HTTPS URL of the consumer API to which the provider sends data. The provider sends data by issuing HTTP requests to `endpoint`, presenting the token as described in DPS-HTTP-005. | Consumer and provider push. | Send data to the generated endpoint with and without a valid token. |
+| DPS-HTTP-009 | [Metadata][p-http-metadata] | MUST NOT | The profile defines no `metadata` semantics; `metadata` in prepare or start (DPS-MSG-013) MUST NOT be required for an HTTP transfer. The profile assigns no meaning to `labels`. | Prepare and start for HTTP transfers. | Run prepare and start without `metadata` and check that the transfer works. |
+| DPS-HTTP-010 | [HTTP DataAddress schema][p-http-schema] | Schema | The profile schema extends the DSP DataAddress (DPS-EXT-002), requires `endpointType` and `endpoint`, restricts `endpointType` to the two profile values and `endpoint` to an `https://` URI, and restricts endpoint property names to `authorization`, `authType`, and `contentType`. The name restriction conflicts with DPS-HTTP-006 and section 8.2 (Q-08). | DataAddress validation. | Validate generated addresses against the schema; do not reject received addresses on the name restriction alone. |
+
+### 8.2 Token Renewal
+
+The HTTP profile allows a DataAddress to carry the Token Renewal properties ([HTTP token renewal][p-http-renewal]);
+renewal is typically used for pull, where the consumer presents the access token to the provider API. Token Renewal
+authenticates refresh requests with DCP identities (DIDs). Where the profile refers to an `accessToken`, this section
+reads it as the `authorization` value of the DataAddress (Q-09).
+
+| ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
+| --- | --- | --- | --- | --- | --- |
+| DPS-TR-001 | [The refresh token][p-renewal-token] | MAY / MUST | The DataAddress MAY carry `refreshToken`, an opaque string that clients MUST present when requesting a refresh; `expiresIn`, the access-token lifetime in seconds, is REQUIRED if `refreshToken` is present; optional `refreshEndpoint` is the provider authorization server's refresh endpoint, and if it is omitted, the DataAddress `endpoint` MUST be used. `refreshTokenType` is reserved. | Issuing party (provider for pull) and requesting party. | Check generated properties and that refreshes go to `refreshEndpoint`, or to `endpoint` when it is omitted. |
+| DPS-TR-002 | [The refresh token][p-renewal-token] | MUST | If the access token conforms to the Access Token Claims profile, `expiresIn` MUST be consistent with the token's `exp` claim. | Issuing party using both profiles. | Compare `expiresIn` with `exp - iat` of the issued token. |
+| DPS-TR-003 | [The refresh token][p-renewal-token] | MUST | The authorization server behind the refresh endpoint MUST implement the OAuth 2.0 `refresh_token` grant (RFC 6749, section 6). | Provider-side refresh endpoint. | Refresh with a valid refresh token and check the grant handling. |
+| DPS-TR-004 | [Sender-constrained refresh tokens][p-renewal-constrained] | MUST | The refresh token MUST be constrained to the identity of the data consumer: the provider MUST bind it to the requesting participant's DCP DID. How the provider determines that DID is not specified (Q-10). | Issuing party. | Present a valid refresh token signed by a different DID and check rejection. |
+| DPS-TR-005 | [The refresh token][p-renewal-token] and [HTTP token renewal][p-http-renewal] | SHOULD | When `refreshToken` is present, the requesting party SHOULD renew the access token: check `expiresIn` and whether the token has expired, obtain a new access token from the refresh endpoint using the `refresh_token` grant, and use it for subsequent data requests. | Requesting party (consumer for pull). | Let the token expire during a transfer and check that it is renewed and the transfer continues. |
+| DPS-TR-006 | [The refresh request][p-renewal-request] | MUST | Refresh requests MUST be sent over HTTPS. | Requesting party and refresh endpoint. | Check the scheme used for refresh requests. |
+| DPS-TR-007 | [Client authentication][p-renewal-client] | MUST | The client MUST authenticate the refresh request with an RFC 6750 bearer token: a JWT whose `kid` header references key material in the client's DID document, with `iss` and `sub` set to the client's DID, `aud` set to the provider's DID, a `token` claim containing the associated access token, signed with the key referenced by `kid`. | Requesting party. | Check the issued client JWT's header, claims, and signature. |
+| DPS-TR-008 | [Client authentication][p-renewal-client] | SHOULD | The consumer SHOULD support refresh-token rotation, where a refresh may issue a new refresh token and revoke the old one, and SHOULD avoid reusing a refresh token after rotation; concurrent requests therefore need to coordinate refresh attempts. | Requesting party. | Refresh twice and check that the rotated refresh token is used, also with concurrent requests. |
+| DPS-TR-009 | [Provider request validation][p-renewal-validation] | MUST / SHOULD | The authorization server MUST verify the refresh request: resolve the client's DID document from `iss`, resolve the key referenced by `kid`, verify the JWT with it, and compare the client's DID with the DID the refresh token is bound to. It SHOULD follow the OAuth 2.0 Security Best Current Practice. | Provider-side refresh endpoint. | Reject unknown refresh tokens, wrong signatures, wrong audiences, and a DID that differs from the bound one. |
+| DPS-TR-010 | [The refresh response][p-renewal-response] | MUST | If the request is validated and authorized, the authorization server MUST issue an access token as described in RFC 6749, section 5.1; it may also issue a new refresh token. A renewed token that follows the Access Token Claims profile carries the claims described in DPS-ATC-011. | Provider-side refresh endpoint. | Check the response format and that the new access token is accepted by the receiving application. |
+| DPS-TR-011 | [Token Renewal DataAddress schema][p-renewal-schema] | Schema | The profile schema extends the DSP DataAddress, requires `endpointType` and `endpoint` with the same restrictions as DPS-HTTP-010, requires `expiresIn` when `refreshToken` is present, requires a nonempty `refreshToken`, a digits-only `expiresIn` string, and an `https://` `refreshEndpoint`, and restricts property names to `authorization`, `authType`, and the Token Renewal properties (Q-08). | DataAddress validation. | Validate generated renewable addresses against the schema. |
+
+### 8.3 Access Token Claims
+
+Support for the Access Token Claims profile is optional. It defines the claims of the access token in the
+DataAddress as an information model with JWT and opaque-token bindings. The HTTP profile adds that, when the token
+follows this profile, its `aud` SHOULD be the DataAddress `endpoint` or a URL that `endpoint` starts with
+([HTTP access token][p-http-token]).
+
+| ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
+| --- | --- | --- | --- | --- | --- |
+| DPS-ATC-001 | [Scope and conformance][p-atc-scope] | MUST / MUST NOT | The requesting party MUST treat the access token as an opaque string and MUST NOT rely on any particular format or claim. A transfer profile referencing this profile MUST NOT require the requesting party to understand the token. | Requesting party, whether or not the issuer uses this profile. | Check that the requesting party works with an arbitrary opaque token. |
+| DPS-ATC-002 | [Scope and conformance][p-atc-scope] and [claims schema][p-atc-schema] | MUST / SHOULD / MAY | An issuing party supporting this profile MUST include `iss`, `sub`, `aud`, `iat`, `exp`, and `dataFlowId`, SHOULD include `jti`, `datasetId`, and `agreementId`, and MAY include other claims. The schema requires the six MUST claims and permits additional members. | Issuing party using this profile. | Decode issued tokens and check the claim set against the schema. |
+| DPS-ATC-003 | [Access Token Claims][p-atc] | MUST | Claim values: `sub` MUST equal the `counterPartyId` (DPS-MSG-005) of the prepare or start message, and is the requesting party's DID when DCP identities are used; `dataFlowId`, and `datasetId` and `agreementId` when included, MUST equal the corresponding values of that message; `aud` identifies the receiving application; `iat` and `exp` are seconds since the Unix epoch, with `exp` consistent with `expiresIn` as described in DPS-TR-002. | Issuing party using this profile. | Compare issued claims with the originating prepare or start message. |
+| DPS-ATC-004 | [Scope and conformance][p-atc-scope] | MUST | The receiving application MUST verify that the token has not expired and that its `aud` names the receiving application before authorizing a request, and MUST reject expired tokens and tokens whose `aud` does not name it. | Receiving application. | Present expired tokens and tokens for another audience and check rejection. |
+| DPS-ATC-005 | [Scope and conformance][p-atc-scope] | MUST | The receiving application MUST ignore claims it does not understand and MUST reject a token whose encoding it cannot verify. | Receiving application. | Present tokens with extra claims and with an unverifiable encoding. |
+| DPS-ATC-006 | [Access Token Claims][p-atc] | MAY / MUST / MUST NOT / SHOULD | An issuing party MAY propagate entries of the prepare or start `claims` object (DPS-MSG-011) into the token. A propagated entry MUST keep the same name and value; claims the control plane did not verify MUST NOT be added, altered, or derived; entries whose names collide with the profile's claim set MUST NOT be propagated. Only the entries needed for authorization SHOULD be propagated. The receiving application MUST NOT treat a propagated claim as verified unless it trusts the token issuer (`iss`) to have obtained it from a control plane. | Issuing party and receiving application. | Propagate a selected entry and a colliding entry; check name, value, and that the colliding entry is dropped. |
+| DPS-ATC-007 | [Access Token Claims][p-atc] | MAY / MUST NOT | The issuing party MAY use any binding defined by the profile; the binding MUST NOT be signaled in the DataAddress. | Issuing party using this profile. | Check that generated DataAddresses carry no binding indicator. |
+| DPS-ATC-008 | [Access Token Claims][p-atc] | MUST / MUST NOT / MAY | A JWT access token MUST conform to RFC 9068 and MUST be signed as a JWS; `alg` `none` MUST NOT be used. Claims are JWT claims of the same name; `aud` may be a string or an array. The receiving application MUST validate the token as described in RFC 9068, section 4. Key distribution is out of scope; the issuing party MAY publish a JWKS. | JWT binding. | Reject unsigned and wrongly signed tokens; validate a correct token per RFC 9068. |
+| DPS-ATC-009 | [Access Token Claims][p-atc] | MAY / MUST / SHOULD | For an opaque token, the issuing party MAY expose the claims through RFC 7662 token introspection. A response for an active token MUST contain `active` `true` and each MUST claim as a top-level member; a response for an unknown, expired, or revoked token MUST contain `active` `false` and SHOULD contain no other members. The introspection endpoint's location and authentication are deployment-specific. | Opaque token binding. | Introspect active, expired, and unknown tokens and check the responses. |
+| DPS-ATC-010 | [Access Token Claims][p-atc] | SHOULD | An issuing party using CWT SHOULD apply the JWT binding (DPS-ATC-008) by analogy, using the registered CWT claim keys. | CWT tokens. | Check CWT tokens with the same rules as JWTs. |
+| DPS-ATC-011 | [Access Token Claims][p-atc] | MUST | With Token Renewal, an access token issued on refresh MUST carry the same claim set as the token it replaces: `sub`, `dataFlowId`, `datasetId`, and `agreementId` MUST be unchanged, and `iat`, `exp`, and `jti` MUST reflect the new token. | Refresh endpoint issuing tokens that follow this profile. | Compare the claims of the original and the renewed token. |
+
+## 9. Referenced DSP schema constraints
 
 These are dependency constraints observed through the external DSP `2025/1` references, not additional prose invented
 for signaling. The references resolve outside the pinned signaling tag. Resolve/version these dependencies before
@@ -314,7 +396,7 @@ using them as reproducible evidence; see Q-04. Full nested DSP policy/contract v
 | DPS-EXT-006 | [Agreement schema][j-agreement] and [DSP Agreement][x-contract] | Schema | The referenced Agreement requires inherited `@id`, `@type` equal to `Agreement`, and string `target`, `assignee`, and `assigner`. | Optional agreement retrieval. | Validate against the complete referenced Agreement definition, not only these summarized fields. |
 | DPS-EXT-007 | [DSP Agreement][x-contract] | Schema | The Agreement requires at least one of `permission` or `prohibition`; supplied rule arrays have at least one item. Optional timestamp and nested policy rules have further DSP constraints not fully enumerated here. | Optional agreement retrieval. | Use full DSP schema validation rather than a hand-written partial agreement validator. |
 
-## 9. Ambiguities, inconsistencies, and unresolved decisions
+## 10. Ambiguities, inconsistencies, and unresolved decisions
 
 These are review findings, not permission to silently amend the protocol. Record a reviewed interpretation or upstream
 clarification before encoding disputed behavior. Keep the original source references and any implementation decision.
@@ -324,10 +406,13 @@ clarification before encoding disputed behavior. Keep the original source refere
 | Q-01 | DPS-SEQ-004, DPS-STM-011/013, DPS-CB-002/003/004 | The push note says the response signals `/prepared`, `/started`, and `/completed` only occur in asynchronous transitions, but only the initial prepare and start transitions may be asynchronous, and STARTED to COMPLETED is not one of them. Read literally, `/completed` would never be sent. Working reading, consistent with both sequence diagrams: `/prepared` and `/started` are callbacks only after a HTTP 202 response, while `/completed` is always a callback, because the data plane detects completion itself and there is no request to answer. Do not suppress completion reporting because prepare or start completed synchronously. |
 | Q-02 | DPS-API-009, DPS-EXT-001/002/003/004 | The non-normative start example has an `http-pull` profile plus a forbidden start address. Populated address examples omit DSP `@type` values, and status/resume examples use `{}` addresses that fail the referenced DSP schema. Use normative rules and schema-valid fixtures, not these examples verbatim. |
 | Q-03 | DPS-REG-002/003/007/008 | Registration prose makes authorization optional; both schemas require it. Prose requires authorization `type`; its schema does not. Prose requires one or more profiles/registration labels, but schemas lack `minItems`. Resolve these prose/schema differences explicitly rather than treating schema validation as a complete registration contract. |
-| Q-04 | Section 4.2 schema notes, DPS-EXT-001 through DPS-EXT-007, DPS-REG-003/007 | Local schema references under `w3id.org/dspace-sig/v1.0` currently redirect to published `HEAD` resources, although inspected content matches the RC4 local dependencies. RC4 profile links use `HEAD`; the baseline pins profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` instead (section 7.4). DSP schema references are external; inspected DSP schemas use draft 2019-09 while signaling uses draft-07. Other reproducible resolution/validator work remains unresolved; do not silently update the baseline. |
+| Q-04 | Section 4.2 schema notes, section 8, DPS-EXT-001 through DPS-EXT-007, DPS-REG-003/007 | Local schema references under `w3id.org/dspace-sig/v1.0` currently redirect to published `HEAD` resources, although inspected content matches the RC4 local dependencies. RC4 profile links use `HEAD`; the baseline pins profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` instead (sections 7.4 and 8). The pinned profiles in turn link to the signaling specification's `HEAD` version and publish their schemas under `w3id.org/dspace-sig/profile`, which are not pinned either. DSP schema references are external; inspected DSP schemas use draft 2019-09 while signaling uses draft-07. Other reproducible resolution/validator work remains unresolved; do not silently update the baseline. |
 | Q-05 | All incoming API/client integrations | This document does not prescribe specific 400/404/409 codes, a universal HTTP error-body schema, duplicate prepare behavior, responses to terminate or completed on an already terminal flow, replay/idempotency policy, unsupported-profile details, retry/backoff, callback delivery guarantees, or registration deletion effects on active flows. Define necessary local behavior separately, consistent with normative states and endpoint contracts, and check additional profile/TCK constraints before making conformance claims. |
 | Q-06 | State, role, and profile applicability | All states/transitions MUST be supported, but endpoint roles differ and the text does not provide a full role/profile conformance matrix. Select the implementation's roles/profiles explicitly and review exclusions; do not infer that a narrow implementation is automatically fully conformant. |
-| Q-07 | DPS-CB-005/006/007 | The signaling specification requires wire protocol specifications to define what constitutes abnormal termination, which determines when `errored` is sent. The pinned [HTTP profile][p-http] defines no abnormal termination. Implementations using it must define and document their own criteria for non-recoverable errors; do not present them as profile requirements. |
+| Q-07 | DPS-CB-005/006/007, section 8.1 | The signaling specification requires wire protocol specifications to define what constitutes abnormal termination, which determines when `errored` is sent. The pinned [HTTP profile][p-http] defines no abnormal termination. Implementations using it must define and document their own criteria for non-recoverable errors; do not present them as profile requirements. |
+| Q-08 | DPS-HTTP-006/010, DPS-TR-011 | The HTTP profile prose lets a DataAddress carry Token Renewal properties and requires receivers to ignore unknown properties, but its schema restricts endpoint property names to `authorization`, `authType`, and `contentType`, so a renewable or extended address fails it. `contentType` appears only in the HTTP schema and is not defined in the prose; the Token Renewal schema does not allow it. Follow the prose when accepting addresses; do not reject an address on the property-name restriction alone. |
+| Q-09 | Section 8.2, DPS-TR-001/002 | Token Renewal refers to an `accessToken` returned in the DataAddress but defines no such property; the token the HTTP profile defines is the `authorization` value, which the profile's own example uses. Working reading: `accessToken` means the `authorization` value. |
+| Q-10 | DPS-TR-004/007/009, DPS-ATC-003 | Token Renewal explicitly binds the refresh token to the requesting participant's DCP DID, while the signaling messages only carry `counterPartyId` (DPS-MSG-005), defined as the counterparty's DSP participant ID with no DID format. How the provider determines the identity to bind, and which identity the client uses as `iss` and `sub`, is not specified. Working interpretation, not stated by either specification: when DCP is used, the bound identity is the counterparty's DID, which is then expected to be the `counterPartyId`; when DCP is not used, the DSP `counterPartyId` can serve as the bound identity, although the profile's DID-based validation then does not apply as written. Document the mapping an implementation uses. |
 
 ### Deliberate scope exclusions
 
@@ -339,7 +424,7 @@ clarification before encoding disputed behavior. Keep the original source refere
   deployment orchestration, retry policy, or backend-specific throughput. These may be necessary project requirements,
   but must be labeled separately.
 
-## 10. Review checklist
+## 11. Review checklist
 
 1. Compare each obligation with its linked source and retain the normative strength.
 2. Choose the implementation's roles, transfer profiles, wire protocol, and registration/authorization mode.
@@ -423,6 +508,25 @@ The `x-*` links are external schema identifiers, whose resolution must be contro
 - [j-cp-reg]: https://github.com/eclipse-dataplane-signaling/dataplane-signaling/blob/v1.0-RC4/specifications/schemas/ControlPlaneRegistrationMessage.schema.json
 - [j-auth]: https://github.com/eclipse-dataplane-signaling/dataplane-signaling/blob/v1.0-RC4/specifications/schemas/AuthorizationEntry.schema.json
 - [p-http]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md
+- [p-http-profiles]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#transfer-profiles
+- [p-http-address]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#endpoint-type-and-dataaddress
+- [p-http-pull]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#pull
+- [p-http-push]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#push
+- [p-http-renewal]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#token-renewal-http-token-renewal
+- [p-http-token]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#access-token-http-access-token
+- [p-http-metadata]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md#metadata
+- [p-http-schema]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/schemas/http/data-address-schema.json
+- [p-renewal]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md
+- [p-renewal-token]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md#the-refresh-token
+- [p-renewal-constrained]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md#sender-constrained-refresh-tokens
+- [p-renewal-request]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md#the-refresh-request
+- [p-renewal-client]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md#client-authentication
+- [p-renewal-validation]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md#provider-request-validation
+- [p-renewal-response]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/token-renewal.md#the-refresh-response
+- [p-renewal-schema]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/schemas/token-renewal/data-address-schema.json
+- [p-atc]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/access-token-claims.md
+- [p-atc-scope]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/access-token-claims.md#scope-and-conformance
+- [p-atc-schema]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/schemas/access-token-claims/claims-schema.json
 - [p-oauth]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant
 - [p-oauth-claims]: https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#client-credentials-token-claims
 - [x-address]: https://w3id.org/dspace/2025/1/transfer/data-address-schema.json

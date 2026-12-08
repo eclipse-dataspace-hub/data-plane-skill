@@ -23,6 +23,9 @@ Requirements in the map without a row below inherit these defaults:
 | Evidence       | **Unmapped**: no TCK scenario, test, or result has been linked.                                  |
 | Status         | **Unresolved**: neither implementation nor verification has been established.                  |
 
+Siglet performs no control-plane registration: the operator registers it with the control plane, which is not part
+of this example. The DPS-REG-* requirements therefore have no rows and keep the defaults.
+
 Abbreviations for pinned references:
 [handler](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/siglet/src/handler/signaling/mod.rs) is
 Siglet's signaling handler, [SDK handler](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/core/handler.rs)
@@ -63,6 +66,50 @@ the requirements map, so no entries track it here. Observations for Siglet's sch
   outside the signaling authorization profiles.
 - The TCK run enables signaling authorization, but the pinned TCK has no authorization scenarios.
 
+## HTTP transfer profile
+
+Obligations are defined in section 8 of the [requirements map](../../../docs/requirements-map.md). Siglet issues and
+receives HTTP-profile DataAddresses with Token Renewal; it does not move data. Token generation, renewal and the
+refresh client are in Siglet's dependency [facet](https://docs.rs/crate/dsdk-facet-core/0.1.1/source/src/)
+(`dsdk-facet-core` `0.1.1`, pinned by Siglet's `Cargo.lock`). The file sharing app is the receiving application for
+pull and verifies Siglet's tokens itself (`SigletJwtDecoder`). Rows describe Siglet's default renewal mode; in
+`tx_renewal_support` mode, Siglet uses Tractus-X/EDC property names instead, which neither profile schema allows.
+
+| Requirement ID | Component support and pinned reference | Data path (file sharing app) | Evidence | Status |
+|----------------|----------------------------------------|------------------------------|----------|--------|
+| DPS-HTTP-001 | Application-owned: Siglet does not register with the control plane, so the operator registers it and chooses the advertised `profiles`. Because Siglet moves no data, the operator should advertise only `http-pull` unless another component provides push (DPS-CON-001). The handler selects the transfer type by `flow.profile`. | None. | None. | Not implemented |
+| DPS-HTTP-002 | Partial: the issued `endpointType` is copied from configuration and only checked to be nonempty; the example configures `http-pull`. | None. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
+| DPS-HTTP-003 | Conflict: the issued `endpoint` is configuration and its scheme is not checked; the example's TCK configuration uses `http://`. | Serves `GET /api/dataplane/files`; TLS depends on the deployment. | None. | Not implemented |
+| DPS-HTTP-004 | Not handled: handler `on_started` does not check the scheme of the received `endpoint`. Facet only restricts `refreshEndpoint` to HTTPS, unless `allow_http` is set, as in the example. | None. | None. | Not implemented |
+| DPS-HTTP-005 | Handled for issuing: issued addresses carry `authorization` with `authType` `bearer`. Presenting the token on the consumer side is up to the consumer application. | Accepts the bearer token through Spring's resource server. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
+| DPS-HTTP-006 | Handled: the Rust SDK reads endpoint properties by name and ignores others. | None. | `DP_C_HTTP_PULL` 01-01 passed. | Implemented but unverified |
+| DPS-HTTP-007 | Partial: handler `on_start` returns the configured endpoint and a token at STARTED; HTTPS is not enforced (DPS-HTTP-003). | Provides the pull endpoint. | `DP_P_HTTP_PULL` 01-01 passed. | Not implemented |
+| DPS-HTTP-008 | Partial: with `tokenSource = client`, handler `on_prepare` returns a consumer address with a token, but Siglet moves no data (DPS-CON-001). | None. | Push scenarios failed (HTTP 500). | Not implemented |
+| DPS-HTTP-009 | Handled: `metadata` is only used for optional endpoint mappings; when mappings are configured and none matches, the flow fails. | None. | TCK scenarios run without `metadata`. | Implemented but unverified |
+| DPS-HTTP-010 | Conflict: issued addresses contain Token Renewal properties outside the HTTP schema's property names (Q-08) and may use `http://`. | None. | None. | Not implemented |
+| DPS-TR-001 | Partial: issued addresses always carry `refreshToken`, `expiresIn` and `refreshEndpoint`. Conflict on receipt: handler `read_renewal_properties` rejects a started notification without `authorization`, `refreshToken`, `refreshEndpoint` or `expiresIn`, instead of treating them as optional. | None. | `DP_P_HTTP_PULL` 01-01 and `DP_C_HTTP_PULL` 01-01 passed; `DP_C_HTTP_PULL` 02-01 passed because of the rejection ([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)). | Not implemented |
+| DPS-TR-002 | Handled: `expiresIn` and `exp` both derive from the configured token duration, computed in separate calls. | None. | None. | Implemented but unverified |
+| DPS-TR-003 | Handled: Siglet's refresh handler accepts only the `refresh_token` grant. | None. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
+| DPS-TR-004 | Partial: the refresh token is bound to the flow's `counterPartyId`, a DID only if the control plane uses DIDs (Q-10). | None. | None. | Implemented but unverified |
+| DPS-TR-005 | Handled: the consumer stores the token; facet's token client refreshes it before expiry. | Retrieves the current token from Siglet. | None. | Implemented but unverified |
+| DPS-TR-006 | Partial: facet's client sends refresh requests over HTTPS only unless `allow_http` is set; Siglet's own refresh endpoint URL is not checked. The example uses `http://` with `allow_http`. | None. | None. | Not implemented |
+| DPS-TR-007 | Handled: facet's client signs a JWT with `kid`, `iss` and `sub` set to the participant ID, `aud` set to the counterparty ID, and a `token` claim; these are DIDs only if the participant IDs are (Q-10). | None. | `DP_P_HTTP_PULL` 02-02 passed (provider validation). | Implemented but unverified |
+| DPS-TR-008 | Handled: facet's client uses a rotated refresh token and coordinates concurrent refreshes with a lock; the provider always rotates. | None. | None. | Implemented but unverified |
+| DPS-TR-009 | Handled: facet's verifier requires `kid`, resolves the key from `iss` through did:web, checks `aud`, and compares `iss`, `sub` and `token` with the bound refresh token. | None. | `DP_P_HTTP_PULL` 02-01 and 02-02 passed. | Implemented but unverified |
+| DPS-TR-010 | Handled: the refresh response carries `access_token`, `refresh_token`, `token_type` and `expires_in`. | None. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
+| DPS-TR-011 | Partial: `refreshToken` is nonempty and `expiresIn` is a digit string, but `endpoint` and `refreshEndpoint` may use `http://` (DPS-TR-006, DPS-HTTP-003) and the property names conflict with the HTTP schema (Q-08). | None. | `DP_P_HTTP_PULL` 01-01 passed. | Not implemented |
+| DPS-ATC-001 | Handled: the consumer stores the received token as an opaque string. | None. | None. | Implemented but unverified |
+| DPS-ATC-002 | Conflict: tokens carry `iss`, `sub`, `aud`, `iat`, `exp`, `jti`, and, for `tokenSource = provider`, `agreementId` and `datasetId`, but no `dataFlowId`. | None. | None. | Not implemented |
+| DPS-ATC-003 | Partial: `sub`, `agreementId` and `datasetId` match the flow; `aud` is the provider participant ID rather than the receiving application. | None. | None. | Not implemented |
+| DPS-ATC-004 | Application-owned. | Conflict: `SigletJwtDecoder` checks the signature, issuer and expiry, but not `aud`. | None. | Not implemented |
+| DPS-ATC-005 | Application-owned. | Handled: `SigletJwtDecoder` ignores unknown claims and rejects tokens it cannot verify. | None. | Implemented but unverified |
+| DPS-ATC-006 | Unresolved: additional claims come from operator-configured claim mappings over the flow; whether the signaling `claims` object can be propagated unaltered was not determined. | None. | None. | Unresolved |
+| DPS-ATC-007 | Handled: issued addresses carry no binding indicator. | None. | None. | Implemented but unverified |
+| DPS-ATC-008 | Partial: tokens are JWS-signed with EdDSA and a `kid`, and keys are published at `/keys`, but they do not follow RFC 9068 (`typ` is not `at+jwt`, no `client_id`). | Partial: validates signature, issuer and expiry, not `aud`. | None. | Not implemented |
+| DPS-ATC-009 | Not applicable: Siglet issues JWTs; its `/tokens/verify` endpoint is not RFC 7662 introspection. | None. | None. | Not implemented |
+| DPS-ATC-010 | Not applicable: Siglet issues no CWTs. | None. | None. | Not implemented |
+| DPS-ATC-011 | Partial: renewed tokens keep the claim set and issue new `iat`, `exp` and `jti`, but lack `dataFlowId` (DPS-ATC-002). | None. | None. | Not implemented |
+
 ## TCK run
 
 The [TCK environment](../README.md#conformance-execution-and-evidence) runs the pinned TCK `v1.3.3` against
@@ -83,8 +130,8 @@ under every requirement it maps to, although it usually fails at one step; the
 [recorded result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on
 DPS-API-020 and DPS-MSG-018 (status polling) and on accepting the TCK's message fields. Requirements not listed have
 no TCK evidence. No status is promoted: Siglet's status codes were not inspected, and the passed scenarios do not
-check them. The passed `DP_P_HTTP_PULL` and `DP_C_HTTP_PULL` scenarios are also evidence for the HTTP and Token
-Renewal profiles, which the requirements map does not map.
+check them. `DP_C_HTTP_PULL` 02-01 maps to no requirement
+([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)).
 
 | Requirement ID | Passed | Failed |
 | --- | --- | --- |
@@ -115,6 +162,15 @@ Renewal profiles, which the requirements map does not map.
 | DPS-CB-002 | – | `DP_C_PULL` 04-01; `DP_C_PUSH` 04-01 |
 | DPS-CB-003 | – | `DP_P_PULL` 04-01; `DP_P_PUSH` 04-01 |
 | DPS-CB-004 | – | `DP_C_PULL` 03-01; `DP_P_PUSH` 03-01 |
+| DPS-HTTP-002 | `DP_P_HTTP_PULL` 01-01 | – |
+| DPS-HTTP-005 | `DP_P_HTTP_PULL` 01-01 | – |
+| DPS-HTTP-007 | `DP_P_HTTP_PULL` 01-01 | – |
+| DPS-TR-001 | `DP_P_HTTP_PULL` 01-01; `DP_C_HTTP_PULL` 01-01 | – |
+| DPS-TR-003 | `DP_P_HTTP_PULL` 01-01 | – |
+| DPS-TR-007 | `DP_P_HTTP_PULL` 02-02 | – |
+| DPS-TR-009 | `DP_P_HTTP_PULL` 02-01, 02-02 | – |
+| DPS-TR-010 | `DP_P_HTTP_PULL` 01-01 | – |
+| DPS-TR-011 | `DP_P_HTTP_PULL` 01-01 | – |
 | DPS-EXT-003 | `DP_P_HTTP_PULL` 01-01 | – |
 
 ## Open questions
@@ -122,5 +178,4 @@ Renewal profiles, which the requirements map does not map.
 - Whether Siglet `v0.1.7` with Rust SDK `0.1.3` targets signaling `v1.0-RC4`; check before relying on it.
 - How Siglet maps handler errors to HTTP status codes in general. The TCK run shows HTTP 500 for an unsupported
   transfer type, a missing token on terminate/suspend, and a started notification with an invalid DataAddress.
-- Control-plane registration (DPS-REG-*): not inspected.
 - How the control plane sets `metadata.fileId` in the start message; not part of the pinned sources.

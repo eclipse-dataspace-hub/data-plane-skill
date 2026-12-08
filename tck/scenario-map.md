@@ -104,21 +104,22 @@ All start messages carry the TCK's fixed destination DataAddress; see [issue 1](
 
 ### `DP_P_HTTP_PULL`: provider, HTTP profile pull ([source](https://github.com/eclipse-dataspacetck/dps-tck/blob/v1.3.3/dps-tck/src/main/java/org/eclipse/dataspacetck/dps/verification/dataplane/http/pull/DataPlaneProviderSignalingHttpPullTest.java))
 
-These scenarios check rules of the HTTP and Token Renewal profiles, which the requirements map does not map. Record
-them in a ledger as profile evidence, alongside the signaling obligations listed here.
+These scenarios check rules of the HTTP and Token Renewal profiles (requirements map section 8), alongside the
+signaling obligations. They require Token Renewal, which the HTTP profile leaves optional; see
+[issue 6](#known-tck-issues).
 
 | Scenario | Steps | Requirements | Notes |
 | --- | --- | --- | --- |
-| 01-01 | start; expect a DataAddress with endpointType `https://w3id.org/dspace-sig/profile/http-pull`, an `http(s)` endpoint, `authType=bearer`, `authorization`, `refreshToken`, numeric `expiresIn` and an `http(s)` `refreshEndpoint`; renew the token at `refreshEndpoint` and expect a new access token | DPS-API-004, DPS-API-006, DPS-SEQ-003, DPS-EXT-003 | HTTP profile; Token Renewal profile. The TCK authenticates the renewal as `did:web` of its callback address; see [issue 4](#known-tck-issues). |
-| 02-01 | start; renew with an unknown refresh token, expect rejection (any non-2xx) | DPS-API-004, DPS-API-006 | Token Renewal profile. |
-| 02-02 | start; renew with a client token for the wrong audience, expect rejection (any non-2xx) | DPS-API-004, DPS-API-006 | Token Renewal profile. |
+| 01-01 | start; expect a DataAddress with endpointType `https://w3id.org/dspace-sig/profile/http-pull`, an `http(s)` endpoint, `authType=bearer`, `authorization`, `refreshToken`, numeric `expiresIn` and an `http(s)` `refreshEndpoint`; renew the token at `refreshEndpoint` and expect a new access token | DPS-API-004, DPS-API-006, DPS-SEQ-003, DPS-EXT-003, DPS-HTTP-002, DPS-HTTP-005, DPS-HTTP-007 (address only), DPS-TR-001, DPS-TR-003, DPS-TR-010, DPS-TR-011 (property values) | HTTP profile; Token Renewal profile. HTTPS is not checked. The TCK authenticates the renewal as `did:web` of its callback address; see [issue 4](#known-tck-issues). |
+| 02-01 | start; renew with an unknown refresh token, expect rejection (any non-2xx) | DPS-API-004, DPS-API-006, DPS-TR-009 | Token Renewal profile. |
+| 02-02 | start; renew with a client token for the wrong audience, expect rejection (any non-2xx) | DPS-API-004, DPS-API-006, DPS-TR-007, DPS-TR-009 | Token Renewal profile. The audience check follows from the client token's `aud` (DPS-TR-007); the listed validation steps do not name it. |
 
 ### `DP_C_HTTP_PULL`: consumer, HTTP profile pull ([source](https://github.com/eclipse-dataspacetck/dps-tck/blob/v1.3.3/dps-tck/src/main/java/org/eclipse/dataspacetck/dps/verification/dataplane/http/pull/DataPlaneConsumerSignalingHttpPullTest.java))
 
 | Scenario | Steps | Requirements | Notes |
 | --- | --- | --- | --- |
-| 01-01 | prepare; started notification with a renewable http-pull DataAddress; expect STARTED | DPS-API-001, DPS-API-003, DPS-API-010, DPS-SEQ-003 | HTTP and Token Renewal profiles. |
-| 02-01 | prepare; started notification with an http-pull DataAddress without renewal properties, expect rejection (any non-2xx) | DPS-API-010 | Token Renewal profile. The expected status code is not checked. |
+| 01-01 | prepare; started notification with a renewable http-pull DataAddress; expect STARTED | DPS-API-001, DPS-API-003, DPS-API-010, DPS-SEQ-003, DPS-TR-001 (renewal properties accepted) | HTTP and Token Renewal profiles. |
+| 02-01 | prepare; started notification with an http-pull DataAddress without renewal properties, expect rejection (any non-2xx) | DPS-API-010 | No requirement: Token Renewal is optional; see [issue 6](#known-tck-issues). The expected status code is not checked. |
 
 ## Known TCK issues
 
@@ -145,6 +146,13 @@ pass the scenario.
    `dataspacetck.dps.dataplane.counterparty.id` set to that DID, and must be able to resolve it over HTTP.
 5. **Lenient checks.** The TCK sends `http://` callback addresses and accepts `http://` endpoints, and accepts any
    non-2xx status as a rejection. Passing therefore says nothing about HTTPS (DPS-MSG-001) or specific error codes.
+6. **Token Renewal required.** The HTTP profile lets a DataAddress carry Token Renewal properties (MAY), and Token
+   Renewal makes `refreshEndpoint` optional (DPS-TR-001). `DP_P_HTTP_PULL` requires `refreshToken`, `expiresIn` and
+   `refreshEndpoint` in the provider's address, and `DP_C_HTTP_PULL` 02-01 expects the consumer to reject an
+   `http-pull` address without them
+   ([consumer test](https://github.com/eclipse-dataspacetck/dps-tck/blob/v1.3.3/dps-tck/src/main/java/org/eclipse/dataspacetck/dps/verification/dataplane/http/pull/DataPlaneConsumerSignalingHttpPullTest.java)).
+   A data plane that implements the HTTP profile without Token Renewal fails these scenarios; rejecting non-renewable
+   addresses is not a profile requirement.
 
 ## Not exercised
 
@@ -160,4 +168,7 @@ No scenario gives evidence for these obligations; cover them with local tests or
 - Optional message fields `labels` and `metadata` (DPS-MSG-012/013), and the uniqueness of `messageId`.
 - DataAddress serialization (DPS-EXT-001/002/004), and DataAddress content beyond presence in the base scenarios.
 - Registration (DPS-REG-*) and authorization profiles (DPS-OAUTH-*).
+- HTTP profile: HTTPS for data endpoints and rejection of `http://` addresses (DPS-HTTP-003/004), ignoring unknown properties (DPS-HTTP-006), push addresses
+  (DPS-HTTP-008), `metadata` independence (DPS-HTTP-009), consumer-side renewal and client authentication
+  (DPS-TR-005 to DPS-TR-008), sender-constrained refresh tokens (DPS-TR-004), and Access Token Claims (DPS-ATC-*).
 - Actual data transfer: the TCK never reads pulled data or receives pushed data.

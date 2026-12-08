@@ -5,7 +5,7 @@ the generic [requirements map](../../../docs/requirements-map.md). Requirement I
 defined there; this file only tracks how this example addresses them.
 
 Baseline: signaling `v1.0-RC4`, Java SDK `v1.2.1`, TCK `v1.3.3`, profiles commit
-`cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` (see the
+`cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` and the HTTP transfer profile (see the
 [shared baseline](../../../AGENTS.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
 Java SDK support has only been inspected for the entries below. TCK evidence is mapped to requirement IDs through
 the shared [scenario map](../../../tck/scenario-map.md); see [TCK evidence by requirement](#tck-evidence-by-requirement).
@@ -85,6 +85,30 @@ example's choice to fail such transfers; unresolved), the TCK's push endpointTyp
 The 8/28 result was reproduced with the Compose setup and with a SUT outside Compose. Raw reports are written to
 `examples/java-sdk/build/reports/tck/` and are not committed.
 
+## HTTP transfer profile (DPS-HTTP-*, DPS-TR-*, DPS-ATC-*)
+
+Obligations are defined in section 8 of the [requirements map](../../../docs/requirements-map.md). The example
+implements the HTTP profile through the [stand-in backend](../../../docs/stand-in-backend.md) in both directions and
+roles, without access tokens and without the optional Token Renewal and Access Token Claims profiles. The SDK has no
+HTTP-profile support; all entries are application-owned. HTTPS on the data path is opt-in: by default the example
+serves plain HTTP and accepts `http://` addresses, logging a warning, so that local development and the TCK work
+without certificates.
+
+| Requirement ID | Implementation | Local evidence and remaining limitations | Status |
+| --- | --- | --- | --- |
+| DPS-HTTP-001 | `DataplaneApplication` registers both profile values; `InvalidRequest.hasSupportedProfile` accepts any profile the SDK classifies as push or pull. | No test of the advertised values. Both directions are implemented, so no unsupported value is advertised. | Implemented but unverified |
+| DPS-HTTP-002 | `EndpointTypes`; `OnPrepareAction` (push) and `OnStartAction` (pull) generate addresses with the matching type; `OnStartAction` and `OnStartedAction` reject received addresses with another type. | `OnPrepareActionTest.pushAdvertisesSinkAndReplacesAddressWithoutSubmitting`, `OnStartActionTest.pullAdvertisesSourceWhenAddressIsMissing`, `pushRejectsInvalidAddressWithoutWork`, `OnStartedActionTest.pullRejectsInvalidAddressWithoutWork`. `DP_P_HTTP_PULL` 01-01 failed at a later assertion. | Implemented but unverified |
+| DPS-HTTP-003 | Optional: `TlsConfiguration` and `JettyManager` serve the transfer endpoints over HTTPS when a keystore is configured; `dataplane.transfer.url` then uses `https`. Default is plain HTTP with a warning. | `HttpsIntegrationTest.transferOverHttpsCompletes`, `plainHttpIsNotServed`. Not the default; non-conformant unless TLS is configured. | Implemented but unverified |
+| DPS-HTTP-004 | Optional: with `dataplane.transfer.require-https=true` (`HttpsRequirement`), `OnStartAction` and `OnStartedAction` reject non-HTTPS addresses with HTTP 400. Default accepts `http://`. | `OnStartActionTest` and `OnStartedActionTest`: `requiredHttpsRejectsOtherEndpointsWithoutWork`, `requiredHttpsAcceptsHttpsEndpoints`, `httpEndpointsAreAcceptedByDefault`; `HttpsIntegrationTest.httpsRequirementNeedsHttpsTransferUrl`. Not the default. | Implemented but unverified |
+| DPS-HTTP-005 | Not implemented: generated addresses carry no `authorization`; `BackendService` presents no token from received addresses; the stand-in endpoints are unprotected. | Tests only show that received addresses with `authorization` are preserved (`pullSubmitsExactlyOneJobAndPreservesAddressIncludingAuthorization`). `DP_P_HTTP_PULL` 01-01 failed (`authType must be bearer`). | Not implemented |
+| DPS-HTTP-006 | Received `endpointProperties` are not interpreted, so unknown properties are ignored. | No test with an unknown property; `DP_C_HTTP_PULL` 01-01 passed with Token Renewal properties. | Implemented but unverified |
+| DPS-HTTP-007 | `OnStartAction` returns the pull source address at STARTED; `OnStartedAction` submits a GET job to the received endpoint. HTTPS and tokens as in DPS-HTTP-003 to 005. | `BackendIntegrationTest.transfersUseExpectedRequestAndWaitForEntireResponse` (PULL), `TransferIntegrationTest.pullTransfersStandInBodyAndCompletesBothPeers`. | Implemented but unverified |
+| DPS-HTTP-008 | `OnPrepareAction` returns the push sink address at PREPARED; `OnStartAction` submits a POST job to the received endpoint. HTTPS and tokens as in DPS-HTTP-003 to 005. | `BackendIntegrationTest.transfersUseExpectedRequestAndWaitForEntireResponse` (PUSH), `TransferIntegrationTest.pushTransfersStandInBodyAndCompletesBothPeers`. | Implemented but unverified |
+| DPS-HTTP-009 | The actions do not read `metadata`. | Action tests and TCK scenarios run without `metadata`; no dedicated test. | Implemented but unverified |
+| DPS-HTTP-010 | Generated addresses are not validated against the profile schema. | None. With the default plain-HTTP transfer URL, generated addresses fail the schema's `https://` pattern. | Unresolved |
+| DPS-TR-* | Token Renewal is not implemented. As requesting party, the consumer accepts and ignores renewal properties (DPS-TR-001) and does not renew tokens (DPS-TR-005, SHOULD). | `DP_C_HTTP_PULL` 01-01 passed; `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 failed because the TCK requires the optional profile ([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)). | Not implemented |
+| DPS-ATC-* | Access Token Claims is not used: the example issues no access tokens. As requesting party it does not interpret received tokens (DPS-ATC-001), but it does not present them either (DPS-HTTP-005). | None. | Not implemented |
+
 ## TCK evidence by requirement
 
 Derived from the 2026-11-30 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
@@ -123,6 +147,15 @@ cover the whole obligation: DPS-API-003 is the only status promoted on that basi
 | DPS-CB-002 | – | `DP_C_PULL` 04-01; `DP_C_PUSH` 04-01 |
 | DPS-CB-003 | – | `DP_P_PULL` 04-01; `DP_P_PUSH` 04-01 |
 | DPS-CB-004 | – | `DP_C_PULL` 03-01; `DP_P_PUSH` 03-01 |
+| DPS-HTTP-002 | – | `DP_P_HTTP_PULL` 01-01 |
+| DPS-HTTP-005 | – | `DP_P_HTTP_PULL` 01-01 |
+| DPS-HTTP-007 | – | `DP_P_HTTP_PULL` 01-01 |
+| DPS-TR-001 | `DP_C_HTTP_PULL` 01-01 | `DP_P_HTTP_PULL` 01-01 |
+| DPS-TR-003 | – | `DP_P_HTTP_PULL` 01-01 |
+| DPS-TR-007 | – | `DP_P_HTTP_PULL` 02-02 |
+| DPS-TR-009 | – | `DP_P_HTTP_PULL` 02-01, 02-02 |
+| DPS-TR-010 | – | `DP_P_HTTP_PULL` 01-01 |
+| DPS-TR-011 | – | `DP_P_HTTP_PULL` 01-01 |
 | DPS-EXT-003 | – | `DP_P_HTTP_PULL` 01-01 |
 
 ## Selected OAuth profile (DPS-OAUTH-*)
