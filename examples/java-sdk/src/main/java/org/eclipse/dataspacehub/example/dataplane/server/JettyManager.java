@@ -29,9 +29,8 @@ public class JettyManager {
     }
 
     private final List<Object> controllers = new ArrayList<>();
-    private final List<Object> additionalResources = new ArrayList<>();
+    private final Server server;
     private String path;
-    private Server server;
 
     public void configureServer(int port, String path) {
         configureServer(port, path, null);
@@ -61,10 +60,6 @@ public class JettyManager {
 
     public void registerController(Object controller) {
         controllers.add(controller);
-    }
-
-    public void registerAdditionalResource(Object resource) {
-        additionalResources.add(resource);
     }
 
     public void onFailure(Consumer<Throwable> handler) {
@@ -106,8 +101,6 @@ public class JettyManager {
         resourceConfig.registerClasses(controllers.stream().map(Object::getClass).collect(Collectors.toSet()));
         resourceConfig.registerInstances(new Binder(controllers));
         resourceConfig.registerInstances(new ObjectMapperProvider());
-
-        additionalResources.forEach(resourceConfig::registerInstances);
 
         var servletContainer = new ServletContainer(resourceConfig);
         var servletHolder = new ServletHolder(Source.EMBEDDED);

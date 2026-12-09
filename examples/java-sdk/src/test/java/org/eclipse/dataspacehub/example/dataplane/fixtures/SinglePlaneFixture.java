@@ -46,14 +46,21 @@ import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTT
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PUSH_ENDPOINT_TYPE;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Real SDK and HTTP backend with a development-only CP/token server. */
+/**
+ * One data plane with the real SDK, the example's actions and the stand-in backend, served over HTTP, plus a
+ * development-only control plane that also acts as OAuth token and key server.
+ *
+ * <p>The control plane records what it receives in queues ({@link #registrations}, {@link #tokenRequests},
+ * {@link #callbacks}); backend results and their notification to the control plane are recorded in
+ * {@link #outcomes}. Backend results are only reported after {@link #accepted} has been released, because SDK actions
+ * enqueue work before the SDK saves the accepted request.
+ */
 public final class SinglePlaneFixture implements AutoCloseable {
     public static final ObjectMapper JSON = new ObjectMapper();
     public static final String PUSH = "https://w3id.org/dspace-sig/profile/http-push";
     public static final String PULL = "https://w3id.org/dspace-sig/profile/http-pull";
     public final RSAKey signingKey;
-    public final RSAKey callbackKey;
-    public final String accessToken;
+    public final String accessToken = "synthetic-access-token-" + UUID.randomUUID();
     public final String peerClientId = "peer+" + UUID.randomUUID();
     public final String peerClientSecret = UUID.randomUUID() + " &=+";
     public final BlockingQueue<Registration> registrations = new LinkedBlockingQueue<>();
@@ -62,9 +69,9 @@ public final class SinglePlaneFixture implements AutoCloseable {
     public final BlockingQueue<Outcome> outcomes = new LinkedBlockingQueue<>();
     public final BlockingQueue<Throwable> fixtureFailures = new LinkedBlockingQueue<>();
     public final CountDownLatch accepted = new CountDownLatch(1);
-    public final Map<String, String> localValues;
+    public final AuthorizationProfile localProfile;
     public final String cpBase;
-    public final String base;
+    private final String base;
     public final Dataplane plane;
     public BackendService backend;
     private final JettyManager server = new JettyManager();
@@ -72,23 +79,30 @@ public final class SinglePlaneFixture implements AutoCloseable {
     private final ExecutorService httpWorkers = Executors.newCachedThreadPool();
     private final HttpServer cp;
 
+    /** A data plane registration received by the control plane. */
     public record Registration(String method, String authorization, JsonNode body) {}
+    /** A token request received by the control plane's token endpoints. */
     public record TokenRequest(String path, String method, String contentType, Map<String, String> parameters) {}
+    /** A data flow callback, such as {@code completed} or {@code errored}, received by the control plane. */
     public record Callback(String path, String method, String authorization, JsonNode body) {}
+    /** A backend result and the failure of reporting it to the control plane, if any. */
     public record Outcome(String id, Throwable backendFailure, Throwable notificationFailure) {}
 
+    /**
+     * Starts the control plane and the data plane, and registers the control plane at the data plane with its token
+     * endpoint and the peer client credentials.
+     */
     public SinglePlaneFixture() throws Exception {
         signingKey = new RSAKeyGenerator(2048).keyID(UUID.randomUUID().toString()).generate();
-        callbackKey = new RSAKeyGenerator(2048).keyID(UUID.randomUUID().toString()).generate();
-        accessToken = bearer(callbackKey, claims("synthetic-dataplane", "controlplane", false)).substring(7);
         cp = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         cpBase = "http://localhost:" + cp.getAddress().getPort();
-        localValues = oauthValues(cpBase);
+        var localValues = oauthValues(cpBase);
         cp.setExecutor(httpWorkers);
         cp.createContext("/", this::handle);
         cp.start();
         try {
             var oauth = OAuthConfiguration.from(config(localValues));
+            localProfile = oauth.authorizationProfile();
             plane = Dataplane.newInstance().id("synthetic-dataplane")
                     .endpoint(URI.create("http://localhost/synthetic-dataplane"))
                     .authorizationProfile(oauth.authorizationProfile())
@@ -135,9 +149,8 @@ public final class SinglePlaneFixture implements AutoCloseable {
             try {
                 var path = exchange.getRequestURI().getPath();
                 switch (path) {
-                    case "/jwks", "/local-jwks" -> respond(exchange, new JWKSet(
-                            (path.equals("/jwks") ? signingKey : callbackKey).toPublicJWK()).toString()
-                            .getBytes(StandardCharsets.UTF_8));
+                    case "/jwks" -> respond(exchange,
+                            new JWKSet(signingKey.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8));
                     case "/peer-token", "/local-token" -> {
                         var form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                         var parameters = new HashMap<String, String>();
@@ -182,8 +195,15 @@ public final class SinglePlaneFixture implements AutoCloseable {
         exchange.getResponseBody().write(body);
     }
 
-    public HttpResponse<String> post(String operation, Object body, String authorization) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create(base + "/v1/dataflows/" + operation))
+    /**
+     * Sends a POST request to the data plane's signaling API.
+     *
+     * @param path path below {@code /v1/dataflows/}, for example {@code prepare} or {@code <id>/started}
+     * @param body request body, serialized as JSON
+     * @param authorization value of the {@code Authorization} header, or {@code null} to send none
+     */
+    public HttpResponse<String> post(String path, Object body, String authorization) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(base + "/v1/dataflows/" + path))
                 .timeout(Duration.ofSeconds(10)).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body)));
         if (authorization != null) {
@@ -192,22 +212,15 @@ public final class SinglePlaneFixture implements AutoCloseable {
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    public HttpResponse<String> get(String operation) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create(base + "/v1/dataflows/" + operation))
-                .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    public JWKSet fetchAdvertisedJwks() throws Exception {
-        var endpoint = localValues.get("dataplane.oauth2.advertised.jwks.uri");
-        var response = client.send(HttpRequest.newBuilder(URI.create(endpoint))
-                .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(200, response.statusCode(), response.body());
-        return JWKSet.parse(response.body());
-    }
-
+    /**
+     * Sends a prepare or start message authorized by the control plane and asserts that the data plane accepted it.
+     *
+     * @param operation {@code prepare} or {@code start}
+     * @param address the message's DataAddress, or {@code null} to send none
+     * @return the response body
+     */
     public JsonNode accept(String operation, String id, String profile, DataAddress address) throws Exception {
-        var response = post(operation, message(id, profile, address),
-                bearer(signingKey, claims("controlplane", "synthetic-dataplane", false)));
+        var response = post(operation, message(id, profile, address), controlPlaneToken());
         assertEquals(200, response.statusCode(), response.body());
         var body = JSON.readTree(response.body());
         assertEquals(operation.equals("prepare") ? "PREPARED" : "STARTED", body.path("state").asText());
@@ -216,15 +229,43 @@ public final class SinglePlaneFixture implements AutoCloseable {
         return body;
     }
 
-    public DataAddress source() { return address(backend.pullEndpoint().toString(), false); }
-    public DataAddress sink() { return address(backend.pushEndpoint().toString(), true); }
+    /** Releases the acceptance gate, drains the backend and asserts that nothing else was observed. */
+    public void assertNoFurtherActivity() {
+        accepted.countDown();
+        backend.close();
+        assertTrue(outcomes.isEmpty(), "Unexpected backend outcomes: " + outcomes);
+        assertTrue(callbacks.isEmpty(), "Unexpected callbacks: " + callbacks);
+        assertTrue(tokenRequests.isEmpty(), "Unexpected token requests: " + tokenRequests);
+        assertTrue(fixtureFailures.isEmpty(), "Fixture failures: " + fixtureFailures);
+    }
 
+    /** Returns a valid {@code Authorization} header value for requests from the registered control plane. */
+    public String controlPlaneToken() throws Exception {
+        return bearer(signingKey, claims("controlplane", "synthetic-dataplane", false));
+    }
+
+    /** Returns the address of the data plane's own stand-in pull source. */
+    public DataAddress source() {
+        return address(backend.pullEndpoint().toString(), false);
+    }
+
+    /** Returns the address of the data plane's own stand-in push sink. */
+    public DataAddress sink() {
+        return address(backend.pushEndpoint().toString(), true);
+    }
+
+    /** Creates an HTTP push or pull DataAddress for the given endpoint. */
     public static DataAddress address(String endpoint, boolean push) {
         return new DataAddress(push ? HTTP_PUSH_ENDPOINT_TYPE : HTTP_PULL_ENDPOINT_TYPE, endpoint, List.of());
     }
 
+    /**
+     * Creates a prepare or start message with synthetic values.
+     *
+     * @param address the DataAddress, or {@code null} to omit it
+     */
     public static Map<String, Object> message(String id, String profile, DataAddress address) {
-        var fields = new HashMap<String, Object>(Map.of("messageId", id, "dataFlowId", id, "profile", profile,
+        var fields = new HashMap<>(Map.of("messageId", id, "dataFlowId", id, "profile", profile,
                 "participantId", "participant", "counterPartyId", "counterparty", "dataspaceContext", "demo",
                 "agreementId", "agreement", "datasetId", "synthetic", "claims", Map.of()));
         if (address != null) {
@@ -233,7 +274,7 @@ public final class SinglePlaneFixture implements AutoCloseable {
         return fields;
     }
 
-    public static Map<String, String> oauthValues(String base) {
+    private static Map<String, String> oauthValues(String base) {
         return Map.of("dataplane.oauth2.jwks.uri", base + "/jwks",
                 "dataplane.oauth2.token.endpoint", base + "/local-token",
                 "dataplane.oauth2.client.id", "local+" + UUID.randomUUID(),
@@ -241,13 +282,19 @@ public final class SinglePlaneFixture implements AutoCloseable {
                 "dataplane.oauth2.advertised.jwks.uri", base + "/local-jwks");
     }
 
-    public static ConfigProvider config(Map<String, String> values) {
+    private static ConfigProvider config(Map<String, String> values) {
         return new ConfigProvider() {
             @Override
             public String get(String key) { return values.get(key); }
         };
     }
 
+    /**
+     * Creates token claims issued by the synthetic control plane.
+     *
+     * @param subject the {@code sub} claim, or {@code null} to omit it
+     * @param expired whether the token expired beyond the default clock skew
+     */
     public static JWTClaimsSet claims(String subject, String audience, boolean expired) {
         var now = Instant.now();
         return new JWTClaimsSet.Builder().issuer("synthetic-controlplane").subject(subject).audience(audience)
@@ -256,18 +303,21 @@ public final class SinglePlaneFixture implements AutoCloseable {
                 .jwtID(UUID.randomUUID().toString()).build();
     }
 
+    /** Signs the claims with the given key and returns them as a {@code Bearer} header value. */
     public static String bearer(RSAKey key, JWTClaimsSet claims) throws Exception {
         var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
         jwt.sign(new RSASSASigner(key));
         return "Bearer " + jwt.serialize();
     }
 
+    /** Waits up to 10 seconds for the next element of the queue and fails if none arrives. */
     public static <T> T take(BlockingQueue<T> queue) throws InterruptedException {
         var result = queue.poll(10, TimeUnit.SECONDS);
         assertNotNull(result, "Timed out waiting for HTTP/backend observation");
         return result;
     }
 
+    /** Releases the acceptance gate and stops the backend, the data plane and the control plane. */
     @Override
     public void close() throws Exception {
         accepted.countDown();

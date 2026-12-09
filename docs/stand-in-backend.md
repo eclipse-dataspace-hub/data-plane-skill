@@ -4,7 +4,7 @@ All examples in this repository use the same synthetic HTTP backend as a stand-i
 exists only to exercise the integration with an SDK or component; the integration is what an example demonstrates. When
 building a data plane for an actual transfer technology, replace the stand-in with that technology.
 
-This document defines the stand-in so that examples are comparable and their tests interchangeable. It is a local
+This document defines the stand-in so that examples are comparable. It is a local
 convention for development fixtures and does not add protocol requirements. Protocol rules are referenced by their IDs
 in the [requirements map](requirements-map.md); the map and the sources it cites are authoritative.
 
@@ -80,7 +80,8 @@ The pull source returns exactly this JSON document, and the push provider sends 
 ```
 
 - The document is serialized as UTF-8 without a byte-order mark. Its content, not its byte representation, is
-  normative: tests compare parsed JSON, not raw bytes or checksums of differently formatted output.
+  normative: compare transferred payloads as parsed JSON, not as raw bytes or checksums of differently formatted
+  output.
 - The response is complete and finite: one successful response is the entire transfer. There is no streaming,
   pagination, or partial content.
 - The body is the same for every data flow and dataset. Dataset IDs do not select different data.

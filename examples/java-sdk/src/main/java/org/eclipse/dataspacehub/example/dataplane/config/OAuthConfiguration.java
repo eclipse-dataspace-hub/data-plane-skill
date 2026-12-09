@@ -14,7 +14,8 @@ public record OAuthConfiguration(String jwksUri, AuthorizationProfile authorizat
         var clientSecret = required(config, "dataplane.oauth2.client.secret");
         var advertisedJwks = endpoint(config, "dataplane.oauth2.advertised.jwks.uri");
 
-        // The advertised profile is registration metadata, not credentials for outbound callbacks.
+        // The advertised profile tells control planes how to authenticate towards this data plane;
+        // it is not used for outbound callbacks.
         var profile = new AuthorizationProfile("oauth2_client_credentials")
                 .withAttribute("tokenEndpoint", tokenEndpoint)
                 .withAttribute("clientId", clientId)

@@ -66,9 +66,9 @@ Source paths are relative to `src/main/java/org/eclipse/dataspacehub/example/dat
 | Backend execution | `backend/BackendService`, `api/TransferController` | Runs push and pull HTTP transfers against the [stand-in backend](../../docs/stand-in-backend.md) and serves its endpoints. Independent of the SDK. |
 | Configuration | `config/ConfigProvider`, `PropertiesReader`, `OAuthConfiguration`, `TlsConfiguration`, `HttpsRequirement` | Reads properties and environment variables; validates the OAuth, TLS and HTTPS-address configuration. |
 | HTTP server | `server/JettyManager`, `ObjectMapperProvider` | Hosts the SDK controllers and `TransferController` in Jetty/Jersey, over HTTP or, if configured, HTTPS. |
-| Unit tests | `logic/*ActionTest`, `ActionTestSupport` | Actions in isolation. |
-| Integration tests | `BackendIntegrationTest`, `SignalingStatusIntegrationTest`, `OAuthIntegrationTest`, `TransferIntegrationTest`, `HttpsIntegrationTest` | Real SDK and HTTP server; see [Test suites](#test-suites). |
-| Development fixtures | `fixtures/SinglePlaneFixture`, `TwoPeerTransferFixture`, `OAuthTestAuthority`, `TransferHttpObservation` | Test-only control plane, CP relay between two data planes, synthetic OAuth authority and HTTP observation. Not production components. |
+| Unit tests | `logic/*ActionTest`, `ActionTestSupport`; `config/ConfigurationTest` | Actions and configuration validation in isolation. |
+| Integration tests | `SignalingStatusIntegrationTest`, `OAuthIntegrationTest`, `TransferIntegrationTest`, `HttpsIntegrationTest` | Real SDK and HTTP server; see [Test suites](#test-suites). |
+| Development fixtures | `fixtures/SinglePlaneFixture` | Test-only control plane with a synthetic OAuth authority, shared by the signaling, OAuth and transfer tests. Not a production component. |
 | TCK | [`tck`](tck) | Compose environment for the pinned TCK; see [Conformance execution and evidence](#6-conformance-execution-and-evidence). |
 
 Per-requirement SDK support, implementation references, and evidence for this example are tracked in
@@ -192,7 +192,7 @@ Run all commands in **`examples/java-sdk`**, not the package root.
 Unit tests only:
 
 ```text
-./gradlew test --tests "*ActionTest"
+./gradlew test --tests "*ActionTest" --tests "*ConfigurationTest"
 ```
 
 Ordinary integration tests only:
@@ -209,36 +209,44 @@ java -jar build/libs/Example-Java-SDK-Dataplane-all.jar
 
 ### Test suites
 
+The tests cover the integration with the SDK: the actions, configuration, signaling status codes, OAuth, TLS, and
+complete transfers in each role. They do not test the [stand-in backend](../../docs/stand-in-backend.md) (`BackendService`,
+`TransferController`) on its own, because a real data plane replaces it with its transfer technology. Testing that
+backend logic is up to the implementer, following the technology's and the project's own testing practices, and is out
+of scope for this example.
+
 `test` and `build` discover all JUnit Jupiter tests, without contacting Docker.
 `syntheticTest` remains only a
 compatibility alias for `test`; the old main-based harness is removed.
 
+Test methods are named `<action or method>_<test case>_<expected result>`, for example
+`action_nullProfile_shouldBeRejectedWithoutWork` or `transfer_backendFailureDuringPush_shouldTerminateDataFlow`.
+The action unit tests and `TransferIntegrationTest` group push- and pull-specific tests in `@Nested` `Push` and `Pull`
+classes; tests that apply to both, such as profile validation, stay in the outer class. Each test class covers one
+concern only: for example, `OAuthIntegrationTest` asserts tokens and credentials, while `TransferIntegrationTest`
+asserts the transfer and its lifecycle.
+
 - `OnPrepareActionTest`, `OnStartActionTest`, `OnStartedActionTest`,
   `OnCompletedActionTest`, and `OnTerminateActionTest` are isolated unit tests.
   Mockito mocks the final backend without HTTP or worker threads; no production
-  interface redesign is needed. Tests cover addresses, exact jobs, failures, no
-  unintended work, and the current completed/terminate no-ops.
-- `OAuthIntegrationTest` exercises real SDK controllers with generated signed JWTs,
-  local JWKS/token endpoints, fail-fast configuration, registration metadata, and
-  outbound **peer** client credentials and callback identities. Missing, malformed,
-  unsigned, invalid-signature, subject-less, expired and unknown-CP tokens are rejected.
-  Tests also expose the SDK's missing scheme validation: an intact JWT prefixed with
-  `Digest ` is accepted. This is a limitation, not Bearer enforcement.
-- `BackendIntegrationTest` checks actual static routes, HTTP methods/payloads,
-  whole-response consumption, truncated/non-2xx failures, submitted failures, listener
-  recovery, and shutdown draining/rejection.
+  interface redesign is needed. Tests cover returned addresses, exact jobs, rejected input
+  without unintended work, and the current completed/terminate no-ops.
+- `ConfigurationTest` is a unit test of the fail-fast OAuth, TLS and HTTPS-address configuration.
+- `OAuthIntegrationTest` exercises real SDK controllers with generated signed JWTs and
+  covers the OAuth configuration advertised at registration, inbound token validation and the outbound **peer** client
+  credentials for callbacks. Missing, unsigned, invalid-signature, subject-less, expired and
+  unknown-CP tokens are rejected on prepare. Known SDK limitations are documented in the
+  [requirements ledger](docs/requirements-ledger.md), not asserted by tests.
 - `SignalingStatusIntegrationTest` checks HTTP status codes through the real SDK controllers:
-  400 for invalid input without persisting or changing flows, 500 for an unavailable backend,
-  and a pull `/started` without DataAddress that returns 200 and then terminates via `errored`.
+  400 for invalid input without persisting or changing flows, and 500 for an unavailable backend.
 - `HttpsIntegrationTest` generates a self-signed certificate with `keytool` for each run, transfers push and pull
-  over HTTPS, checks that the certificate is rejected by default trust and that plain HTTP is not served, and
-  covers the TLS and HTTPS-address configuration. The action unit tests cover the rejection of non-HTTPS addresses.
-- `TransferIntegrationTest` runs two data planes with unmodified SDK controllers,
-  actual stand-in pull/push endpoints and real OAuth. A serialized test-only CP relay forwards
-  terminal notifications. Push/pull assert STARTED, addresses, the actually received body
-  compared as parsed JSON, and both peers' persisted COMPLETED states; failures terminate instead.
-  Pull uses an optional backend response-handler constructor to observe downloaded
-  bytes through EOF; existing constructors still discard the complete response.
+  over HTTPS, and checks that plain HTTP is not served. The action unit tests cover the rejection of non-HTTPS
+  addresses.
+- `TransferIntegrationTest` covers each role through the real SDK controllers: provider push and consumer pull
+  transfer to or from the data plane's own stand-in endpoints and end with a `completed` or, on failure, `errored`
+  callback and the matching persisted state; consumer push and provider pull return their address without a
+  backend job. A pull `/started` without DataAddress returns 200 and then terminates via `errored`. Interaction
+  with a separate counterpart is exercised by the TCK, not locally.
 
 Test dependencies are listed in [Versions and prerequisites](#2-versions-and-prerequisites).
 Nimbus 10.10 remains the SDK runtime dependency exposed to test compilation.
@@ -679,7 +687,7 @@ This is a known gap in TCK coverage, not a defect in the example:
 
 Until then, provider push has **no TCK evidence**. Local evidence is `OnStartActionTest` (address validation and
 push jobs), `SignalingStatusIntegrationTest` (HTTP 400 for foreign endpoint types) and `TransferIntegrationTest`
-(end-to-end push between two data planes); it does not replace TCK results. `DP_P_PUSH` 04-01 additionally
+(push transfer through the SDK controllers); it does not replace TCK results. `DP_P_PUSH` 04-01 additionally
 requires asynchronous startup, which is not implemented. Consumer push (`DP_C_PUSH`) is unaffected, because there
 the data plane under test supplies the address. Re-evaluate when a TCK release with HTTP push scenarios is adopted
 as an approved baseline upgrade.

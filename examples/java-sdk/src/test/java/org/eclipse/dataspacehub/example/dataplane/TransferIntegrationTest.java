@@ -1,117 +1,127 @@
 package org.eclipse.dataspacehub.example.dataplane;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.eclipse.dataspacehub.example.dataplane.fixtures.TwoPeerTransferFixture;
-import org.junit.jupiter.api.Test;
+import org.eclipse.dataplane.domain.DataAddress;
+import org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.Test;
 
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
+import java.util.HashMap;
+import java.util.Map;
 
-import static org.eclipse.dataspacehub.example.dataplane.fixtures.TwoPeerTransferFixture.*;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Timeout(45)
+/**
+ * Transfers through the real SDK controllers in each role: the data plane transfers to or from its own stand-in
+ * endpoints and reports the result to the test control plane.
+ */
 @Tag("integration")
 class TransferIntegrationTest {
-    private static final ObjectMapper JSON = new ObjectMapper();
-    // Normative content from docs/stand-in-backend.md; compared as parsed JSON, not raw bytes.
-    private static final JsonNode STAND_IN_BODY = JSON.createObjectNode()
-            .put("source", "dps-stand-in-backend")
-            .put("version", 1)
-            .put("payload", "Synthetic stand-in payload");
 
-    @Test
-    void pushTransfersStandInBodyAndCompletesBothPeers() throws Exception {
-        transfer(true, false);
-    }
+    @Nested
+    class Push {
+        @Test
+        void transfer_push_shouldCompleteDataFlow() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                fixture.accept("start", "push", PUSH, fixture.sink());
 
-    @Test
-    void pullTransfersStandInBodyAndCompletesBothPeers() throws Exception {
-        transfer(false, false);
-    }
-
-    @Test
-    void pushBackendFailureTerminatesRatherThanCompletingBothPeers() throws Exception {
-        transfer(true, true);
-    }
-
-    @Test
-    void pullBackendFailureTerminatesRatherThanCompletingBothPeers() throws Exception {
-        transfer(false, true);
-    }
-
-    private void transfer(boolean push, boolean fail) throws Exception {
-        try (var fixture = new TwoPeerTransferFixture()) {
-            var id = (push ? "push" : "pull") + (fail ? "-failure" : "-success");
-            var profile = push ? PUSH : PULL;
-            fixture.correlate(id, push);
-            var prepared = fixture.prepare(id, profile);
-            var started = fixture.start(id, profile,
-                    push ? (fail ? fixture.failureAddress(true) : fixture.address(prepared)) : null);
-            var addressResponse = push ? prepared : started;
-            var advertised = fixture.address(addressResponse);
-            assertEquals(push ? fixture.consumer.backend.pushEndpoint().toString()
-                            : fixture.provider.backend.pullEndpoint().toString(), advertised.endpoint());
-            assertEquals(push ? "https://w3id.org/dspace-sig/profile/http-push" : "https://w3id.org/dspace-sig/profile/http-pull", advertised.endpointType());
-            assertEquals(advertised, (push ? fixture.consumer : fixture.provider)
-                    .plane.getById(id).orElseThrow().getDataAddress());
-            assertTrue((push ? started : prepared).path("dataAddress").isNull()
-                    || (push ? started : prepared).path("dataAddress").isMissingNode());
-            fixture.started(id, !push && fail ? fixture.failureAddress(false) : advertised);
-            if (!fail) {
-                assertTrue(fixture.passive().observation.requestReached.await(10, TimeUnit.SECONDS),
-                        "Real backend must reach the passive peer's real HTTP controller");
-                assertTrue(fixture.passive().observation.received.isEmpty(),
-                        "HTTP gate must prevent transfer completion before SDK start/started saves");
+                assertFinished(fixture, "push", "COMPLETED", null);
             }
-            fixture.releaseAfterAcceptance();
+        }
 
-            var outcome = take(fixture.active().outcomes);
-            assertEquals(id, outcome.id());
-            assertNull(outcome.notificationFailure(), "SDK terminal callback must succeed");
-            var callback = take(fixture.callbacks);
-            assertEquals(fixture.active().cpId, callback.controlplaneId());
-            assertEquals(fail ? "errored" : "completed", callback.operation());
-            assertEquals(200, callback.relayStatus());
-            if (fail) {
-                assertNotNull(outcome.backendFailure());
-                assertTrue(outcome.backendFailure().getMessage().contains("503"));
-                assertTrue(callback.body().path("error").asText().contains("503"));
-                assertTrue(fixture.provider.observation.received.isEmpty());
-                assertTrue(fixture.consumer.observation.received.isEmpty());
-            } else {
-                assertNull(outcome.backendFailure());
-                var received = take(fixture.passive().observation.received);
-                assertEquals(STAND_IN_BODY, JSON.readTree(received),
-                        "Actual stand-in HTTP body, not merely a successful status");
-                if (!push) {
-                    var downloaded = take(fixture.consumer.downloaded);
-                    assertEquals(STAND_IN_BODY, JSON.readTree(downloaded),
-                            "Stand-in body received through EOF by the pull consumer");
-                    assertTrue(fixture.consumer.downloaded.isEmpty(), "Exactly one downloaded response");
-                }
-                assertTrue(fixture.active().observation.received.isEmpty());
+        @Test
+        void transfer_backendFailureDuringPush_shouldTerminateDataFlow() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                fixture.accept("start", "push", PUSH, address(fixture.cpBase + "/failure", true));
+
+                assertFinished(fixture, "push", "TERMINATED", "503");
             }
-            var terminal = fail ? "TERMINATED" : "COMPLETED";
-            assertEquals(terminal, fixture.provider.plane.getById(id).orElseThrow().getState().name());
-            assertEquals(terminal, fixture.consumer.plane.getById(id).orElseThrow().getState().name());
-            assertEquals(fixture.active().cpId, take(fixture.tokenRequests).controlplaneId());
-            fixture.provider.backend.close();
-            fixture.consumer.backend.close();
-            assertTrue(fixture.callbacks.isEmpty(), "Exactly one terminal callback/relay");
-            assertTrue(fixture.tokenRequests.isEmpty(), "Exactly one OAuth client-credentials exchange");
-            assertTrue(fixture.provider.outcomes.isEmpty());
-            assertTrue(fixture.consumer.outcomes.isEmpty());
-            fixture.assertHealthy();
+        }
+
+        @Test
+        void prepareAndStarted_pushConsumer_shouldAdvertiseSinkWithoutBackendJob() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                var body = fixture.accept("prepare", "push", PUSH, null);
+                assertEquals(fixture.sink().endpoint(), body.path("dataAddress").path("endpoint").asText());
+
+                started(fixture, "push", null);
+
+                fixture.assertNoFurtherActivity();
+            }
         }
     }
 
-    private static <T> T take(BlockingQueue<T> queue) throws InterruptedException {
-        var value = queue.poll(15, TimeUnit.SECONDS);
-        assertNotNull(value, "Timed out waiting for HTTP bytes/backend outcome/CP callback");
-        return value;
+    @Nested
+    class Pull {
+        @Test
+        void transfer_pull_shouldCompleteDataFlow() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                fixture.accept("prepare", "pull", PULL, null);
+                started(fixture, "pull", fixture.source());
+
+                assertFinished(fixture, "pull", "COMPLETED", null);
+            }
+        }
+
+        @Test
+        void transfer_backendFailureDuringPull_shouldTerminateDataFlow() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                fixture.accept("prepare", "pull", PULL, null);
+                started(fixture, "pull", address(fixture.cpBase + "/failure", false));
+
+                assertFinished(fixture, "pull", "TERMINATED", "503");
+            }
+        }
+
+        @Test
+        void transfer_startedWithoutAddress_shouldTerminateDataFlow() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                fixture.accept("prepare", "pull", PULL, null);
+                started(fixture, "pull", null);
+
+                assertFinished(fixture, "pull", "TERMINATED", "did not contain a data address");
+            }
+        }
+
+        @Test
+        void start_pullProvider_shouldAdvertiseSourceWithoutBackendJob() throws Exception {
+            try (var fixture = new SinglePlaneFixture()) {
+                var body = fixture.accept("start", "pull", PULL, null);
+
+                assertEquals(fixture.source().endpoint(), body.path("dataAddress").path("endpoint").asText());
+                fixture.assertNoFurtherActivity();
+            }
+        }
+    }
+
+    private static void started(SinglePlaneFixture fixture, String id, DataAddress address) throws Exception {
+        var message = new HashMap<String, Object>(Map.of("messageId", "started-" + id));
+        if (address != null) {
+            message.put("dataAddress", address);
+        }
+        var response = fixture.post(id + "/started", message, null);
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("STARTED", fixture.plane.getById(id).orElseThrow().getState().name());
+    }
+
+    /** Releases the backend work and asserts the terminal callback; {@code error} is null for a completed flow. */
+    private static void assertFinished(SinglePlaneFixture fixture, String id, String state, String error)
+            throws Exception {
+        assertTrue(fixture.callbacks.isEmpty(), "Callbacks gated until the SDK has saved the accepted request");
+        fixture.accepted.countDown();
+
+        var outcome = take(fixture.outcomes);
+        assertNull(outcome.notificationFailure());
+        var callback = take(fixture.callbacks);
+        assertEquals("/transfers/" + id + "/dataflow/" + (error == null ? "completed" : "errored"), callback.path());
+        assertEquals(id, callback.body().path("dataFlowId").asText());
+        assertEquals(state, callback.body().path("state").asText());
+        if (error != null) {
+            assertTrue(callback.body().path("error").asText().contains(error), callback.body().toString());
+        }
+        assertEquals(state, fixture.plane.getById(id).orElseThrow().getState().name());
+        take(fixture.tokenRequests);
+        fixture.assertNoFurtherActivity();
     }
 }

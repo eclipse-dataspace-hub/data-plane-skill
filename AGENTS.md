@@ -222,6 +222,8 @@ Do not describe commands as available until they are implemented.
 - Report conformance against the specific baseline and scenarios exercised. A TCK pass is not proof of every requirement
   or production readiness.
 - Preserve useful results and logs without exposing sensitive information.
+- The examples' tests cover the SDK or component integration, not the stand-in backend. Test the backend for the actual
+  transfer technology as that technology and the project require; the examples do not prescribe how.
 
 ### Recording conformance results
 

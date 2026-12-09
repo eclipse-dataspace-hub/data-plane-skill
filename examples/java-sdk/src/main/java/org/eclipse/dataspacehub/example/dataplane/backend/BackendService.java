@@ -35,7 +35,6 @@ public final class BackendService implements AutoCloseable {
     private final URI pullEndpoint;
     private final URI pushEndpoint;
     private final long delayMillis;
-    private final HttpResponse.BodyHandler<Void> responseBodyHandler;
     private final System.Logger logger = System.getLogger(getClass().getName());
     private volatile Consumer<String> completed = id -> {
         throw new IllegalStateException("Completion listener not configured");
@@ -49,22 +48,16 @@ public final class BackendService implements AutoCloseable {
     }
 
     public BackendService(String transferBaseUrl, long delayMillis) {
-        this(transferBaseUrl, delayMillis, HttpResponse.BodyHandlers.discarding());
-    }
-
-    public BackendService(String transferBaseUrl, long delayMillis, HttpResponse.BodyHandler<Void> responseBodyHandler) {
-        this(transferBaseUrl, delayMillis, responseBodyHandler, null);
+        this(transferBaseUrl, delayMillis, null);
     }
 
     /**
      * @param sslContext trust and key material for outgoing HTTPS requests, or {@code null} for the JVM default
      */
-    public BackendService(String transferBaseUrl, long delayMillis, HttpResponse.BodyHandler<Void> responseBodyHandler,
-                          SSLContext sslContext) {
+    public BackendService(String transferBaseUrl, long delayMillis, SSLContext sslContext) {
         if (delayMillis < 0) {
             throw new IllegalArgumentException("Delay must not be negative");
         }
-        this.responseBodyHandler = Objects.requireNonNull(responseBodyHandler);
         this.delayMillis = delayMillis;
         var base = transferBaseUrl.replaceAll("/+$", "");
         pullEndpoint = URI.create(base + "/transfer/pull");
@@ -143,7 +136,7 @@ public final class BackendService implements AutoCloseable {
             // Simulate transfer latency before HTTP; this is NOT an SDK persistence or signaling ordering guarantee.
             Thread.sleep(delayMillis);
             // The default discarding handler consumes the entire response, including downloaded pull data.
-            var response = client.send(request, responseBodyHandler);
+            var response = client.send(request, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IOException("Synthetic HTTP transfer returned " + response.statusCode());
             }
