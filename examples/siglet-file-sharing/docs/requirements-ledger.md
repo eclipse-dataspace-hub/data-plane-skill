@@ -10,53 +10,695 @@ authorization profile (see [Authorization profiles](#authorization-profiles)). P
 `v0.1.7` (Rust SDK `dataplane-sdk` `0.1.3`) and file-sharing-app commit `ba11496c99b84f1afa7e8e38b6fa8a833621c551`
 (see the [examples index](../../README.md#siglet)). Entries are based on reading these sources and on the
 [TCK run](#tck-run) of the unmodified Siglet image, mapped to requirement IDs through the shared
-[scenario map](../../../tck/scenario-map.md). No entry is verified.
+[scenario map](../../../tck/scenario-map.md).
 
 ## Ledger
 
-Requirements in the map without a row below inherit these defaults:
-
-| Field          | Current value                                                                                    |
-|----------------|--------------------------------------------------------------------------------------------------|
-| Component support | **Unresolved**: inspect the pinned Siglet and Rust SDK sources and cite them.                 |
-| Data path      | **Not mapped**: no data-path share has been recorded.                                            |
-| Evidence       | **Unmapped**: no TCK scenario, test, or result has been linked.                                  |
-| Status         | **Unresolved**: neither implementation nor verification has been established.                  |
-
-Siglet performs no control-plane registration: the operator registers it with the control plane, which is not part
-of this example. The DPS-REG-* requirements therefore have no rows and keep the defaults.
+Siglet performs no registration: the operator registers it with the control plane, which is not part of this
+example, and Siglet accepts no control-plane registration (see [DPS-REG-010](#dps-reg-010)). The DPS-REG-* entries
+record the operator's share and the registration modes that do not apply.
 
 Abbreviations for pinned references:
 [handler](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/siglet/src/handler/signaling/mod.rs) is
 Siglet's signaling handler, [SDK handler](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/core/handler.rs)
 is the Rust SDK's handler trait, [router](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk-axum/src/router.rs)
-is the Rust SDK's HTTP routes, and [Siglet docs](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md)
-is Siglet's runtime reference.
+is the Rust SDK's HTTP routes, [SDK core](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/sdk/internal.rs)
+is the Rust SDK's flow operations and callback functions (`notify_*`), [SDK model](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/core/model/data_flow.rs)
+is its states and transitions, [SDK messages](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/core/model/messages.rs)
+and [SDK DataAddress](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/core/model/data_address.rs)
+are its message types, [auth](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/siglet/src/server/auth/mod.rs)
+is Siglet's signaling authentication, and [Siglet docs](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md)
+is Siglet's runtime reference. Status code 422 for a missing or wrong-typed message field comes from the JSON
+extractor of the Rust SDK's web framework, axum.
 
-| Requirement ID | Component support and pinned reference | Data path (file sharing app) | Evidence | Status |
-|----------------|----------------------------------------|------------------------------|----------|--------|
-| DPS-CON-001 | Partial: pull only. Handler `handle_flow` returns the configured provider endpoint with token properties on `/start` (`tokenSource = provider`). With `tokenSource = client`, `on_prepare` issues the token on the consumer side for a consumer-supplied endpoint instead, but Siglet moves no data, so push needs another component. | Provides the pull endpoint `GET /api/dataplane/files`. | TCK run: `DP_P_PULL` 01-01 and all `DP_P_HTTP_PULL`/`DP_C_HTTP_PULL` scenarios passed; all push scenarios fail (HTTP 500). | Unresolved |
-| DPS-CON-002 | Not handled: Siglet has no notion of transfer end and sends no completion. | Serves one file per request; does not track or report the end of a transfer. | None. | Unresolved |
-| DPS-API-003 | Handled for synchronous preparation: handler `on_prepare` returns PREPARED; the SDK returns it synchronously. Status code mapping not inspected. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-006 | Handled for synchronous startup: handler `on_start` returns STARTED with the DataAddress. Status code mapping not inspected. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-010 | Partial: router exposes `/started`; handler `on_started` stores the provider token for the consumer application when a DataAddress is present and accepts a notification without one. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-013 | Partial: router exposes `/suspend`; handler `on_suspend` revokes the flow's token and fails with HTTP 500 if no token is stored. | None; locally verified tokens stay valid until expiry. | TCK run: `DP_P_PULL` 02-01 passed; `DP_C_PULL` 02-01 and 02-02 failed (HTTP 500, token not found). | Unresolved |
-| DPS-API-015 | Partial: router exposes `/resume`; Siglet uses the SDK handler's default `on_resume`, which returns STARTED without issuing a new token. | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-API-017 | Partial: router exposes `/terminate`; handler `on_terminate` revokes the token and fails with HTTP 500 if no token is stored. | None; locally verified tokens stay valid until expiry. | TCK run: `DP_P_PULL` 01-02 passed; `DP_P_PULL` 02-02 and `DP_C_PULL` 01-02 failed (HTTP 500, token not found). | Unresolved |
-| DPS-API-019 | Partial: router exposes `/completed`; Siglet uses the SDK handler's default `on_completed` (no action). | None. | TCK: see [TCK evidence](#tck-evidence-by-requirement). | Unresolved |
-| DPS-CB-004 | Not handled: Siglet does not call the SDK's callback functions (`notify_*`), so it never signals COMPLETED. | None. | TCK run: `DP_C_PULL` 03-01 failed (no COMPLETED callback). | Not implemented |
+<a id="sdk-api"></a>Status codes come from the Rust SDK's HTTP layer
+([API](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk-axum/src/api.rs),
+[errors](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk-axum/src/error.rs)):
+HTTP 200 on success, 404 for an unknown flow, 409 for an existing flow, and 500 for any other error, including handler
+errors for invalid input or an unsupported transfer type. Generic HTTP 4xx client errors are therefore reported as
+500.
 
 Use component support values `Handled`, `Partial`, `Application-owned`, `Not handled`, `Conflict`, or `Unresolved`.
-Use status values `Unresolved`, `Not implemented`, `Implemented but unverified`, or `Verified against the pinned
-baseline`.
+Use status values `Unresolved`, `Not applicable`, `Not implemented`, `Implemented but unverified`, `Partially
+verified`, or `Verified against the pinned baseline`. A partially verified entry names the parts that are not
+implemented or not covered by passing evidence. A not applicable entry states why the requirement's applicability
+condition does not hold.
+
+| Requirement | Status | Open gaps |
+| --- | --- | --- |
+| [DPS-CON-001](#dps-con-001) | Implemented but unverified | Pull only; no scenario mapped |
+| [DPS-CON-002](#dps-con-002) | Not implemented | Transfer end not tracked |
+| [DPS-CON-003](#dps-con-003) | Not applicable | – |
+| [DPS-CON-004](#dps-con-004) | Not implemented | States do not reflect data access |
+| [DPS-STM-001](#dps-stm-001) | Implemented but unverified | SDK names INITIALIZED `INITIATING` |
+| [DPS-STM-002](#dps-stm-002) | Partially verified | Push unsupported |
+| [DPS-STM-003](#dps-stm-003) | Partially verified | Push unsupported |
+| [DPS-STM-004](#dps-stm-004) | Partially verified | Push unsupported |
+| [DPS-STM-005](#dps-stm-005) | Partially verified | HTTP 500 without stored token; push unsupported |
+| [DPS-STM-006](#dps-stm-006) | Partially verified | Push unsupported; no own completion |
+| [DPS-STM-007](#dps-stm-007) | Partially verified | HTTP 500 without stored token |
+| [DPS-STM-008](#dps-stm-008) | Implemented but unverified | No scenario; rejections are HTTP 500 |
+| [DPS-STM-009](#dps-stm-009) | Implemented but unverified | Pull only; no scenario mapped |
+| [DPS-STM-010](#dps-stm-010) | Implemented but unverified | Pull only; no scenario mapped |
+| [DPS-STM-011](#dps-stm-011) | Not applicable | Optional; synchronous only |
+| [DPS-STM-012](#dps-stm-012) | Implemented but unverified | No scenario |
+| [DPS-STM-013](#dps-stm-013) | Partially verified | Push unsupported |
+| [DPS-SEQ-001](#dps-seq-001) | Not implemented | Push unsupported |
+| [DPS-SEQ-002](#dps-seq-002) | Not implemented | Push unsupported |
+| [DPS-SEQ-003](#dps-seq-003) | Partially verified | Endpoint and pulling not exercised |
+| [DPS-SEQ-004](#dps-seq-004) | Not implemented | No COMPLETED callback; push unsupported |
+| [DPS-SEQ-005](#dps-seq-005) | Not implemented | Tokens stay valid until expiry |
+| [DPS-SEQ-006](#dps-seq-006) | Not implemented | Push unsupported |
+| [DPS-SEQ-007](#dps-seq-007) | Not implemented | Resume issues and stores no token |
+| [DPS-MSG-001](#dps-msg-001) | Not implemented | Plain HTTP; TLS left to deployment |
+| [DPS-MSG-002](#dps-msg-002) | Verified against the pinned baseline | – |
+| [DPS-MSG-003](#dps-msg-003) | Partially verified | Not required on started, suspend, resume, terminate |
+| [DPS-MSG-004](#dps-msg-004) | Partially verified | Invalid input not exercised |
+| [DPS-MSG-005](#dps-msg-005) | Partially verified | Invalid input not exercised |
+| [DPS-MSG-006](#dps-msg-006) | Partially verified | Invalid input not exercised |
+| [DPS-MSG-007](#dps-msg-007) | Partially verified | Invalid input not exercised |
+| [DPS-MSG-008](#dps-msg-008) | Partially verified | Invalid input not exercised |
+| [DPS-MSG-009](#dps-msg-009) | Partially verified | Invalid input not exercised; app ignores `datasetId` |
+| [DPS-MSG-010](#dps-msg-010) | Partially verified | Unsupported profile: HTTP 500 |
+| [DPS-MSG-011](#dps-msg-011) | Partially verified | Missing `claims` accepted |
+| [DPS-MSG-012](#dps-msg-012) | Implemented but unverified | No scenario |
+| [DPS-MSG-013](#dps-msg-013) | Implemented but unverified | No scenario |
+| [DPS-MSG-014](#dps-msg-014) | Verified against the pinned baseline | – |
+| [DPS-MSG-015](#dps-msg-015) | Partially verified | SDK names INITIALIZED `INITIATING` |
+| [DPS-MSG-016](#dps-msg-016) | Not implemented | No address on resume; push unsupported |
+| [DPS-MSG-017](#dps-msg-017) | Implemented but unverified | Never set; error bodies generic |
+| [DPS-MSG-018](#dps-msg-018) | Verified against the pinned baseline | – |
+| [DPS-API-001](#dps-api-001) | Partially verified | Push unsupported |
+| [DPS-API-002](#dps-api-002) | Not applicable | – |
+| [DPS-API-003](#dps-api-003) | Partially verified | Push unsupported |
+| [DPS-API-004](#dps-api-004) | Partially verified | Push unsupported |
+| [DPS-API-005](#dps-api-005) | Not applicable | – |
+| [DPS-API-006](#dps-api-006) | Partially verified | Push unsupported |
+| [DPS-API-007](#dps-api-007) | Implemented but unverified | No scenario |
+| [DPS-API-008](#dps-api-008) | Not implemented | Push unsupported |
+| [DPS-API-009](#dps-api-009) | Not implemented | Address on pull start accepted |
+| [DPS-API-010](#dps-api-010) | Partially verified | Push unsupported; renewal properties required |
+| [DPS-API-011](#dps-api-011) | Not implemented | Push unsupported |
+| [DPS-API-012](#dps-api-012) | Not implemented | Push unsupported |
+| [DPS-API-013](#dps-api-013) | Partially verified | HTTP 500 without stored token; push unsupported |
+| [DPS-API-014](#dps-api-014) | Implemented but unverified | No scenario; `messageId` ignored |
+| [DPS-API-015](#dps-api-015) | Partially verified | Data access not restored |
+| [DPS-API-016](#dps-api-016) | Not implemented | Resumed address not used |
+| [DPS-API-017](#dps-api-017) | Partially verified | HTTP 500 without stored token; push unsupported |
+| [DPS-API-018](#dps-api-018) | Implemented but unverified | No scenario; `messageId` ignored |
+| [DPS-API-019](#dps-api-019) | Partially verified | Push unsupported |
+| [DPS-API-020](#dps-api-020) | Verified against the pinned baseline | – |
+| [DPS-CB-001](#dps-cb-001) | Not implemented | No callbacks sent |
+| [DPS-CB-002](#dps-cb-002) | Not applicable | – |
+| [DPS-CB-003](#dps-cb-003) | Not applicable | – |
+| [DPS-CB-004](#dps-cb-004) | Not implemented | No COMPLETED callback |
+| [DPS-CB-005](#dps-cb-005) | Not implemented | No errored callback; no error criteria (Q-07) |
+| [DPS-CB-006](#dps-cb-006) | Not applicable | – |
+| [DPS-CB-007](#dps-cb-007) | Not implemented | No error classification |
+| [DPS-CB-008](#dps-cb-008) | Not applicable | – |
+| [DPS-REG-001](#dps-reg-001) | Not implemented | Registration by the operator |
+| [DPS-REG-002](#dps-reg-002) | Not implemented | Registration by the operator; Q-03 |
+| [DPS-REG-003](#dps-reg-003) | Not implemented | No profile `type` for Siglet's scheme |
+| [DPS-REG-004](#dps-reg-004) | Not applicable | – |
+| [DPS-REG-005](#dps-reg-005) | Not implemented | Registration by the operator |
+| [DPS-REG-006](#dps-reg-006) | Not implemented | Registration by the operator; HTTPS |
+| [DPS-REG-007](#dps-reg-007) | Not implemented | Registration by the operator |
+| [DPS-REG-008](#dps-reg-008) | Not implemented | Registration by the operator |
+| [DPS-REG-009](#dps-reg-009) | Not applicable | – |
+| [DPS-REG-010](#dps-reg-010) | Not applicable | – |
+| [DPS-REG-011](#dps-reg-011) | Not applicable | – |
+| [DPS-REG-012](#dps-reg-012) | Not applicable | – |
+| [DPS-REG-013](#dps-reg-013) | Not applicable | – |
+| [DPS-REG-014](#dps-reg-014) | Not applicable | – |
+| [DPS-REG-015](#dps-reg-015) | Not applicable | – |
+| [DPS-EXT-001](#dps-ext-001) | Implemented but unverified | No scenario; `endpoint` required on receipt |
+| [DPS-EXT-002](#dps-ext-002) | Implemented but unverified | No scenario; `@type` not checked on receipt |
+| [DPS-EXT-003](#dps-ext-003) | Verified against the pinned baseline | – |
+| [DPS-EXT-004](#dps-ext-004) | Implemented but unverified | No scenario |
+| [DPS-EXT-005](#dps-ext-005) | Not applicable | – |
+| [DPS-EXT-006](#dps-ext-006) | Not applicable | – |
+| [DPS-EXT-007](#dps-ext-007) | Not applicable | – |
+
+### DPS-CON-001
+
+- **Component support:** Partial: pull only. Handler `handle_flow` returns the configured provider endpoint with token properties on `/start` (`tokenSource = provider`). With `tokenSource = client`, `on_prepare` issues the token on the consumer side for a consumer-supplied endpoint instead, but Siglet moves no data, so push needs another component.
+- **Data path (file sharing app):** Provides the pull endpoint `GET /api/dataplane/files`.
+- **Evidence:** TCK run: `DP_P_PULL` 01-01 and all `DP_P_HTTP_PULL`/`DP_C_HTTP_PULL` scenarios passed; all push scenarios fail (HTTP 500). The scenario map maps no scenario to this requirement, and the TCK fetches no data. Applies to pull only, the only transfer type Siglet supports.
+
+### DPS-CON-002
+
+- **Component support:** Not handled: Siglet has no notion of transfer end and sends no completion.
+- **Data path (file sharing app):** Serves one file per request; does not track or report the end of a transfer.
+- **Evidence:** None.
+
+### DPS-CON-003
+
+- **Component support:** Not handled: Siglet offers no back channel. Not applicable: the HTTP profile, the only one configured, defines none.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-CON-004
+
+- **Component support:** Partial: the SDK keeps one flow per `dataFlowId`, and Siglet ties transitions to issuing and revoking tokens, not to data access. Suspend and terminate revoke the token, but locally verified tokens stay valid until expiry (DPS-SEQ-005); COMPLETED is reached only through an incoming `/completed`.
+- **Data path (file sharing app):** Not handled: serves every valid token and reports nothing to Siglet.
+- **Evidence:** None: the TCK accesses no data.
+
+### DPS-STM-001
+
+- **Component support:** Partial: SDK model has all eight states, but serializes INITIALIZED as `INITIATING`. Siglet never reports it, because the SDK stores a flow only after prepare or start. PREPARING and STARTING occur only with asynchronous handlers (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** None mapped; the individual transitions are covered by DPS-STM-002 to DPS-STM-007.
+
+### DPS-STM-002
+
+- **Component support:** Handled for synchronous preparation: SDK core `prepare` stores the flow in PREPARED when handler `on_prepare` returns it. PREPARING is used only by asynchronous handlers (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_C_PULL` 01-01. Not covered: push, which Siglet does not support (DPS-API-001).
+
+### DPS-STM-003
+
+- **Component support:** Handled: SDK core `started` calls handler `on_started` and moves the flow to STARTED within the request.
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_C_PULL` 01-01. Not covered: push, which Siglet does not support.
+
+### DPS-STM-004
+
+- **Component support:** Handled for synchronous startup: SDK core `start` stores the flow in STARTED when handler `on_start` returns it. STARTING is used only by asynchronous handlers (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_P_PULL` 01-01. Not covered: push, which Siglet does not support (DPS-API-004).
+
+### DPS-STM-005
+
+- **Component support:** Partial: SDK model allows both transitions. Handler `on_suspend` fails with HTTP 500 if no token is stored, as on a consumer flow started without DataAddress; resume uses the SDK handler's default (DPS-API-015).
+- **Data path (file sharing app):** None.
+- **Evidence:** Provider pull verified by `DP_P_PULL` 02-01. Failed: `DP_C_PULL` 02-01, 02-02 (suspend without stored token), `DP_P_PULL` 02-02 at the following terminate (DPS-STM-007), and the push scenarios (push unsupported).
+
+### DPS-STM-006
+
+- **Component support:** Partial: SDK model moves STARTED to COMPLETED on an incoming `/completed` and keeps it terminal. Siglet never detects completion itself (DPS-CB-004).
+- **Data path (file sharing app):** None; the app does not track the end of a transfer (DPS-CON-002).
+- **Evidence:** Verified for pull by `DP_P_PULL` 01-01. `DP_C_PUSH` 03-01 failed because Siglet supports no push.
+
+### DPS-STM-007
+
+- **Component support:** Partial: SDK model allows TERMINATED from every nonterminal state. Handler `on_terminate` fails with HTTP 500 if no token is stored: after a suspension, or on a consumer pull flow that received no DataAddress. The SDK saves the state before calling the handler; the [memory store](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust/blob/dataplane-sdk-v0.1.3/crates/sdk/src/core/db/memory.rs) used in the TCK run ignores transactions, so TERMINATED is kept despite the error, while PostgreSQL rolls it back.
+- **Data path (file sharing app):** None.
+- **Evidence:** Termination with a stored token verified by `DP_P_PULL` 01-02. Failed: `DP_P_PULL` 02-02 and `DP_C_PULL` 01-02, 02-02 (no stored token), and the push scenarios (push unsupported).
+
+### DPS-STM-008
+
+- **Component support:** Handled: SDK model rejects every transition out of COMPLETED and TERMINATED, except repeating the same terminal transition, which changes nothing. Rejections return HTTP 500 ([SDK API](#sdk-api)); a repeated terminate also returns HTTP 500 from handler `on_terminate`, because the token is already gone.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario signals a terminal flow; source reading only.
+
+### DPS-STM-009
+
+- **Component support:** Handled for pull: handler `on_prepare` returns PREPARED synchronously; nothing is provisioned unless `tokenSource = client`, which issues a token first. PREPARING is not reported. Push receivers are not supported (DPS-SEQ-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** None mapped; PREPARED is checked under DPS-STM-002.
+
+### DPS-STM-010
+
+- **Component support:** Handled for pull: handler `on_start` returns STARTED once token and DataAddress exist, and the consumer reaches STARTED after storing the received token. STARTED does not confirm that the data endpoint is reachable. STARTING is not reported.
+- **Data path (file sharing app):** Serves data for valid tokens; not involved in the transition.
+- **Evidence:** None mapped; STARTED is checked under DPS-STM-003 and DPS-STM-004.
+
+### DPS-STM-011
+
+- **Component support:** Not handled: Siglet's handler completes prepare and start synchronously and sends no callbacks. The SDK accepts PREPARING and STARTING results, but returns them with HTTP 200 and no `Location` (DPS-API-002, DPS-API-005) and leaves the callbacks (`notify_prepared`, `notify_started`) to the application.
+- **Data path (file sharing app):** None.
+- **Evidence:** Failed: `DP_P_PULL` 04-01, `DP_C_PULL` 04-01, `DP_P_PUSH` 04-01, `DP_C_PUSH` 04-01; asynchronous transitions are an unsupported optional feature. Not applicable: the transitions are optional (MAY) and Siglet does not use them.
+
+### DPS-STM-012
+
+- **Component support:** Handled: SDK core performs suspend, resume, terminate, started and completed within the request. Resume could return STARTING from a custom handler; Siglet uses the default, which returns STARTED.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario checks this; source reading only.
+
+### DPS-STM-013
+
+- **Component support:** Handled: handler `on_prepare` and `on_start` return PREPARED and STARTED, which the SDK returns with HTTP 200 ([SDK API](#sdk-api)); no callback is sent.
+- **Data path (file sharing app):** None.
+- **Evidence:** Verified for pull by `DP_P_PULL` 01-01 and `DP_C_PULL` 01-01; HTTP 200 rather than 202 is source reading only, since the TCK accepts any 2xx. Not covered: push, which Siglet does not support.
+
+### DPS-SEQ-001
+
+- **Component support:** Partial: with `tokenSource = client`, handler `on_prepare` returns a DataAddress with the configured endpoint and a token, but Siglet receives no data (DPS-CON-001). The example configures pull only.
+- **Data path (file sharing app):** None; the app has no push receiver.
+- **Evidence:** `DP_C_PUSH` 01-01 failed (HTTP 500, unsupported optional feature).
+
+### DPS-SEQ-002
+
+- **Component support:** Not handled: handler `on_start` ignores the start message's DataAddress, and Siglet sends no data.
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_PUSH` 01-01 failed (HTTP 500, unsupported optional feature).
+
+### DPS-SEQ-003
+
+- **Component support:** Handled: provider `on_start` generates the DataAddress at STARTED; consumer `on_started` stores its token for the consumer application. That application, not part of the pinned sources, fetches the token and starts pulling.
+- **Data path (file sharing app):** Provides the provider endpoint `GET /api/dataplane/files`.
+- **Evidence:** Provider address verified by `DP_P_PULL` 01-01 and `DP_P_HTTP_PULL` 01-01; consumer receipt by `DP_C_HTTP_PULL` 01-01. Not covered: endpoint readiness and actual pulling, since the TCK fetches no data.
+
+### DPS-SEQ-004
+
+- **Component support:** Partial: the provider receives completion through `/completed` (DPS-API-019), but the consumer never reports completion (DPS-CB-004). Push is not supported.
+- **Data path (file sharing app):** None.
+- **Evidence:** Failed: `DP_C_PULL` 03-01 (no COMPLETED callback) and `DP_P_PUSH` 03-01 (push unsupported).
+
+### DPS-SEQ-005
+
+- **Component support:** Partial: handler `on_suspend` revokes the provider token, so it can no longer be refreshed or pass `/tokens/verify`; a consumer Siglet removes its cached token.
+- **Data path (file sharing app):** Not handled: `SigletJwtDecoder` verifies tokens locally, so a suspended flow's token stays usable until it expires (one hour by default, Siglet docs).
+- **Evidence:** None: no scenario accesses data while suspended.
+
+### DPS-SEQ-006
+
+- **Component support:** Not handled: Siglet supports no push, and resume ignores a supplied DataAddress (DPS-API-016).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario checks resumption order.
+
+### DPS-SEQ-007
+
+- **Component support:** Not handled: after suspend revoked the tokens, the provider's default `on_resume` returns STARTED without DataAddress or new token, and the consumer's ignores a resumed DataAddress (DPS-API-015, DPS-API-016).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario checks resumption order or addresses.
+
+### DPS-MSG-001
+
+- **Component support:** Not handled: Siglet serves the signaling API over plain HTTP ([server](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/siglet/src/server/mod.rs)); HTTPS needs a TLS-terminating proxy. Siglet sends no signaling requests.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the TCK run uses `http://` ([known TCK issue 5](../../../tck/scenario-map.md#known-tck-issues)).
+
+### DPS-MSG-002
+
+- **Component support:** Handled: Siglet serves the router's participant routes, so the base URL is `<host>:8081/api/v1/{participant_context_id}`. Siglet builds no callback URLs (DPS-CB-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** Every scenario called the routes below `http://sut:8081/api/v1/tck-participant` ([TCK evidence](#tck-evidence-by-requirement)).
+
+### DPS-MSG-003
+
+- **Component support:** Partial: SDK messages require a string `messageId` in prepare and start (otherwise HTTP 422 from the JSON extractor), but ignore it in the started, suspend, resume and terminate messages. Each DataFlowStatusMessage gets a new UUID `messageId`.
+- **Data path (file sharing app):** None.
+- **Evidence:** Valid messages accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed `messageId`.
+
+### DPS-MSG-004
+
+- **Component support:** Handled: required string in the SDK messages (otherwise HTTP 422). Siglet uses it as the issued token's `aud` and `participantId` claim.
+- **Data path (file sharing app):** None.
+- **Evidence:** Valid values accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed values.
+
+### DPS-MSG-005
+
+- **Component support:** Handled: required string in the SDK messages (otherwise HTTP 422). Siglet uses it as the token's `sub` and `counterPartyId` claim and binds the refresh token to it (DPS-TR-004).
+- **Data path (file sharing app):** None.
+- **Evidence:** Valid values accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed values.
+
+### DPS-MSG-006
+
+- **Component support:** Handled: required string in the SDK messages (otherwise HTTP 422); kept on the flow and not otherwise used.
+- **Data path (file sharing app):** None.
+- **Evidence:** Valid values accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed values.
+
+### DPS-MSG-007
+
+- **Component support:** Handled: required string in the SDK messages (otherwise HTTP 422); the SDK uses it as the flow ID in responses, status and routes.
+- **Data path (file sharing app):** None.
+- **Evidence:** Valid values accepted and returned in responses ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed values.
+
+### DPS-MSG-008
+
+- **Component support:** Handled: required string in the SDK messages (otherwise HTTP 422); copied into the `agreementId` claim of provider tokens.
+- **Data path (file sharing app):** None.
+- **Evidence:** Valid values accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed values.
+
+### DPS-MSG-009
+
+- **Component support:** Handled: required string in the SDK messages (otherwise HTTP 422); copied into the `datasetId` claim of provider tokens.
+- **Data path (file sharing app):** Selects the file by the `participantContextId` and `fileId` claims, not by `datasetId`; that they match is up to the control plane (see [Open questions](#open-questions)).
+- **Evidence:** Valid values accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: missing or wrong-typed values, and data selection.
+
+### DPS-MSG-010
+
+- **Component support:** Partial: required string in the SDK messages (otherwise HTTP 422). Handler `can_handle` resolves the transfer type by `profile`; an unknown profile fails with HTTP 500 (Q-05).
+- **Data path (file sharing app):** None.
+- **Evidence:** The configured profile URI accepted ([TCK evidence](#tck-evidence-by-requirement)). Push and short-name profiles fail with HTTP 500 ([recorded result](../README.md#recorded-tck-result)).
+
+### DPS-MSG-011
+
+- **Component support:** Partial: a non-object `claims` is rejected with HTTP 422, but a missing one defaults to empty. Claims are kept on the flow and reach tokens only through claim mappings (DPS-ATC-006).
+- **Data path (file sharing app):** None.
+- **Evidence:** Empty `claims` object accepted ([TCK evidence](#tck-evidence-by-requirement)). Not covered: other values and missing `claims`.
+
+### DPS-MSG-012
+
+- **Component support:** Handled: optional array of strings, empty by default; kept on the flow and available to claim mappings.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the TCK sends no `labels`.
+
+### DPS-MSG-013
+
+- **Component support:** Handled: optional object; selects endpoint mappings and feeds claim mappings when configured, and is not otherwise copied into tokens.
+- **Data path (file sharing app):** The example maps `metadata.fileId` to the `fileId` claim; without it, `/start` succeeds but the app returns HTTP 404.
+- **Evidence:** None: the TCK sends no `metadata`.
+
+### DPS-MSG-014
+
+- **Component support:** Handled: handler responses use the flow's ID; Siglet sends no callbacks.
+- **Data path (file sharing app):** None.
+- **Evidence:** `dataFlowId` checked in the passed prepare, start and resume responses ([TCK evidence](#tck-evidence-by-requirement)).
+
+### DPS-MSG-015
+
+- **Component support:** Partial: SDK model serializes states in uppercase, but names INITIALIZED `INITIATING`; Siglet never reports that state (DPS-STM-001) nor PREPARING or STARTING.
+- **Data path (file sharing app):** None.
+- **Evidence:** PREPARED, STARTED, SUSPENDED, COMPLETED and TERMINATED checked in the passed scenarios ([TCK evidence](#tck-evidence-by-requirement)).
+
+### DPS-MSG-016
+
+- **Component support:** Partial: the pull start response carries the DataAddress (DPS-SEQ-003); push preparation is not supported (DPS-SEQ-001), and resume responses carry none (DPS-SEQ-007).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull start address, see DPS-SEQ-003. Not implemented: push and resumption addresses.
+
+### DPS-MSG-017
+
+- **Component support:** Handled by the SDK model (optional `error`), but Siglet never sets it, since it sends no errored callbacks (DPS-CB-005). HTTP error responses carry a generic body such as `{"error": "SDK error"}`; the cause is only logged ([SDK API](#sdk-api)).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-MSG-018
+
+- **Component support:** Handled: SDK core `status` returns `dataFlowId` and `state` without `messageId`.
+- **Data path (file sharing app):** None.
+- **Evidence:** Status polling in every passed scenario ([TCK evidence](#tck-evidence-by-requirement)).
+
+### DPS-API-001
+
+- **Component support:** Handled for pull: router exposes `/prepare`; handler `on_prepare` returns PREPARED without provisioning when the transfer type's `tokenSource` is `provider`. Push preparation fails (DPS-SEQ-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_C_PULL` 01-01 and `DP_C_HTTP_PULL` 01-01. `DP_C_PULL` 01-02 fails at the later terminate (DPS-API-017), `DP_C_PUSH` 01-01 because Siglet supports no push.
+
+### DPS-API-002
+
+- **Component support:** Not handled: the SDK would return a PREPARING result with HTTP 200 and no `Location` ([SDK API](#sdk-api)). Not applicable: Siglet completes prepare and start synchronously (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_C_PULL` 04-01 and `DP_C_PUSH` 04-01 failed: they require asynchronous preparation, an unsupported optional feature.
+
+### DPS-API-003
+
+- **Component support:** Handled for synchronous preparation: handler `on_prepare` returns PREPARED; the SDK returns it with HTTP 200 ([SDK API](#sdk-api)).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_C_PULL` 01-01 and `DP_C_HTTP_PULL` 01-01; push preparation fails (`DP_C_PUSH` 01-01, HTTP 500) because Siglet supports no push. See [TCK evidence](#tck-evidence-by-requirement).
+
+### DPS-API-004
+
+- **Component support:** Handled for pull: router exposes `/start`; handler `on_start` resolves the transfer type and returns the pull DataAddress. Push start fails with HTTP 500 (DPS-SEQ-002).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_P_PULL` 01-01, 01-02 and `DP_P_HTTP_PULL` 01-01, 02-01, 02-02. `DP_P_PUSH` 01-01 failed because Siglet supports no push.
+
+### DPS-API-005
+
+- **Component support:** Not handled: the SDK would return a STARTING result with HTTP 200 and no `Location` ([SDK API](#sdk-api)). Not applicable: Siglet completes prepare and start synchronously (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_PULL` 04-01 and `DP_P_PUSH` 04-01 failed: they require asynchronous startup, an unsupported optional feature.
+
+### DPS-API-006
+
+- **Component support:** Handled for synchronous startup: handler `on_start` returns STARTED with the DataAddress; the SDK returns it with HTTP 200 ([SDK API](#sdk-api)).
+- **Data path (file sharing app):** None.
+- **Evidence:** Pull verified by `DP_P_PULL` 01-01, 01-02 and `DP_P_HTTP_PULL` 01-01, 02-01, 02-02; push startup fails (`DP_P_PUSH` 01-01, HTTP 500) because Siglet supports no push. See [TCK evidence](#tck-evidence-by-requirement).
+
+### DPS-API-007
+
+- **Component support:** Handled: the SDK's flow repository rejects an existing `dataFlowId`, returned as HTTP 409 ([SDK API](#sdk-api)). Handler `on_start` runs first, so Siglet stores a token pair that is never returned.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK; source reading only.
+
+### DPS-API-008
+
+- **Component support:** Not handled: the SDK keeps the DataAddress on the flow, but handler `on_start` ignores it (DPS-SEQ-002).
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_PUSH` 01-01 failed (HTTP 500, unsupported optional feature).
+
+### DPS-API-009
+
+- **Component support:** Not handled: neither the SDK nor handler `on_start` rejects a DataAddress on a pull start; it is kept on the flow and ignored.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-API-010
+
+- **Component support:** Partial: router exposes `/started`; handler `on_started` stores the provider token for the consumer application when a DataAddress is present and accepts a notification without one.
+- **Data path (file sharing app):** None.
+- **Evidence:** Started notifications with a renewable pull address verified by `DP_C_PULL` 01-01 and `DP_C_HTTP_PULL` 01-01, 02-01. The failed pull scenarios fail at a later suspend or terminate step (DPS-API-013, DPS-API-017); push is not supported. A notification whose address lacks Token Renewal properties is rejected (DPS-TR-001). See [TCK evidence](#tck-evidence-by-requirement).
+
+### DPS-API-011
+
+- **Component support:** Partial: handler `on_started` uses a supplied pull address (DPS-SEQ-003) and accepts a notification without one. Push is not supported.
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_C_PUSH` 01-01 failed (HTTP 500 at prepare, unsupported optional feature). Pull address use, see DPS-SEQ-003.
+
+### DPS-API-012
+
+- **Component support:** Not handled: Siglet receives no data, and the example configures no push receiver.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario pushes data.
+
+### DPS-API-013
+
+- **Component support:** Partial: router exposes `/suspend`; handler `on_suspend` revokes the flow's token and fails with HTTP 500 if no token is stored.
+- **Data path (file sharing app):** None; locally verified tokens stay valid until expiry.
+- **Evidence:** Suspension with a stored token verified by `DP_P_PULL` 02-01. Without a stored token, as on the consumer, suspend fails with HTTP 500 instead of succeeding (`DP_C_PULL` 02-01, 02-02); `DP_P_PULL` 02-02 fails at the following terminate. Push is not supported.
+
+### DPS-API-014
+
+- **Component support:** Handled: the SDK reads an optional string `reason` (otherwise HTTP 422) and keeps it on the flow; `messageId` is ignored (DPS-MSG-003).
+- **Data path (file sharing app):** None.
+- **Evidence:** None mapped; the suspend scenarios send no `reason`.
+
+### DPS-API-015
+
+- **Component support:** Partial: router exposes `/resume`; Siglet uses the SDK handler's default `on_resume`, which returns STARTED without issuing a new token.
+- **Data path (file sharing app):** None.
+- **Evidence:** Resumption to STARTED verified by `DP_P_PULL` 02-01; `DP_C_PULL` 02-01 fails at the preceding suspend. Not implemented: data access is not restored, because suspend revoked the token and resume issues none; no scenario checks this.
+
+### DPS-API-016
+
+- **Component support:** Partial: the SDK reads an optional DataAddress and sets it on the flow, but Siglet's default `on_resume` ignores it, so no token is stored from it (DPS-SEQ-006, DPS-SEQ-007). `messageId` is ignored.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario checks a resumed address.
+
+### DPS-API-017
+
+- **Component support:** Partial: router exposes `/terminate`; handler `on_terminate` revokes the token and fails with HTTP 500 if no token is stored.
+- **Data path (file sharing app):** None; locally verified tokens stay valid until expiry.
+- **Evidence:** Termination with a stored token verified by `DP_P_PULL` 01-02. Without a stored token, as on the consumer or after suspend, terminate fails with HTTP 500 instead of succeeding (`DP_P_PULL` 02-02, `DP_C_PULL` 01-02). Push is not supported.
+
+### DPS-API-018
+
+- **Component support:** Handled: the SDK reads an optional string `reason` (otherwise HTTP 422) and keeps it on the flow; `messageId` is ignored (DPS-MSG-003).
+- **Data path (file sharing app):** None.
+- **Evidence:** None mapped; the terminate scenarios send no `reason`.
+
+### DPS-API-019
+
+- **Component support:** Partial: router exposes `/completed`; Siglet uses the SDK handler's default `on_completed` (no action).
+- **Data path (file sharing app):** None.
+- **Evidence:** Verified for pull by `DP_P_PULL` 01-01; `DP_C_PUSH` 03-01 fails because Siglet supports no push. See [TCK evidence](#tck-evidence-by-requirement).
+
+### DPS-API-020
+
+- **Component support:** Handled: router exposes `GET /status`; SDK core `status` returns a DataFlowStatusResponseMessage with HTTP 200, or HTTP 404 for an unknown flow.
+- **Data path (file sharing app):** None.
+- **Evidence:** Status polling in every passed scenario ([TCK evidence](#tck-evidence-by-requirement)); HTTP 404 is source reading only.
+
+### DPS-CB-001
+
+- **Component support:** Partial: the SDK's callback functions (`notify_*`) build the path from the flow ID, but Siglet calls none of them, and its control-plane URL is a placeholder (DPS-REG-010). Siglet retrieves no agreements.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no callbacks are sent.
+
+### DPS-CB-002
+
+- **Component support:** Not handled: Siglet does not call `notify_prepared`. Not applicable: Siglet completes prepare and start synchronously (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_C_PULL` 04-01 and `DP_C_PUSH` 04-01 failed: they require asynchronous preparation, an unsupported optional feature.
+
+### DPS-CB-003
+
+- **Component support:** Not handled: Siglet does not call `notify_started`. Not applicable: Siglet completes prepare and start synchronously (DPS-STM-011).
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_PULL` 04-01 and `DP_P_PUSH` 04-01 failed: they require asynchronous startup, an unsupported optional feature.
+
+### DPS-CB-004
+
+- **Component support:** Not handled: Siglet does not call the SDK's callback functions (`notify_*`), so it never signals COMPLETED.
+- **Data path (file sharing app):** None.
+- **Evidence:** TCK run: `DP_C_PULL` 03-01 failed (no COMPLETED callback).
+
+### DPS-CB-005
+
+- **Component support:** Not handled: Siglet does not call `notify_errored` and defines no non-recoverable errors (Q-07).
+- **Data path (file sharing app):** None; errors are only returned to the requesting client.
+- **Evidence:** None.
+
+### DPS-CB-006
+
+- **Component support:** Conflict in the SDK: `notify_errored` moves the flow to TERMINATED. Not applicable: Siglet sends no errored callbacks (DPS-CB-005).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-CB-007
+
+- **Component support:** Not handled: Siglet classifies and reports no transfer errors (DPS-CB-005).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-CB-008
+
+- **Component support:** Not handled: Siglet retrieves no agreements, and the SDK has no client for it. Not applicable: the example does not use agreement retrieval.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-001
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. An update must replace the complete registration. Siglet accepts no control-plane registrations (DPS-REG-010).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-002
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. Whether it includes `authorization` depends on the control plane; the prose/schema conflict is unresolved (Q-03).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-003
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. Siglet's signaling scheme is no defined authorization profile, so no `type` names it (see [Authorization profiles](#authorization-profiles)).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-004
+
+- **Component support:** Not handled: Siglet is no registration client and offers no registration endpoint. Not applicable: an operator registering Siglet uses the control plane's endpoint and authorization.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-005
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. The operator chooses the `dataplaneId`; the handler's constant `dataplane-1` is unused ([assembly](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/siglet/src/assembly/mod.rs)).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-006
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. The signaling endpoint is `<host>:8081/api/v1/{participant_context_id}`, one per participant context; HTTPS needs a TLS proxy (DPS-MSG-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-007
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. The operator advertises the configured transfer types; only `http-pull` is supported here (DPS-HTTP-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-008
+
+- **Component support:** Application-owned by the operator: Siglet sends no registrations; the operator registers it with the control plane outside this example. Siglet defines no registration labels.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-REG-009
+
+- **Component support:** Not handled: Siglet has no registration client. Not applicable: Siglet does not register itself; the operator does.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-010
+
+- **Component support:** Not handled: Siglet supports no control-plane registration: auth assigns each participant context a placeholder control plane with the participant context ID as ID and `http://example.org` as URL. Not applicable: no registration mechanism is offered. As a consequence, callbacks could not reach a control plane (DPS-CB-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-011
+
+- **Component support:** Not handled: Siglet supports no control-plane registration (DPS-REG-010). Not applicable: no registration mechanism is offered.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-012
+
+- **Component support:** Not handled: Siglet's configuration has no control-plane settings, although the SDK has a control-plane repository (DPS-REG-010). Not applicable: this optional mechanism is not offered.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-013
+
+- **Component support:** Not handled: neither Siglet nor the router exposes `/controlplanes`. Not applicable: endpoint registration is not offered.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-014
+
+- **Component support:** Not handled: no `/controlplanes` endpoint (DPS-REG-013). Not applicable: endpoint registration is not offered.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-REG-015
+
+- **Component support:** Not handled: no `/controlplanes` endpoint (DPS-REG-013). Not applicable: endpoint registration is not offered.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-EXT-001
+
+- **Component support:** Handled for issuing: the SDK DataAddress serializes `@type`, `endpointType`, `endpoint` and typed `endpointProperties`. On receipt it requires `endpoint`, which DSP leaves optional, and does not check `@type` (DPS-EXT-002).
+- **Data path (file sharing app):** None.
+- **Evidence:** None mapped; issued properties are covered under DPS-EXT-003.
+
+### DPS-EXT-002
+
+- **Component support:** Handled for issuing: `@type` `DataAddress`, `endpointType` and `endpoint` are always set. On receipt, a missing `@type` defaults to `DataAddress`, other values are accepted, and `endpoint` is required.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-EXT-003
+
+- **Component support:** Handled: issued addresses always carry five endpoint properties. The SDK would serialize an empty array for an address without properties; Siglet issues none.
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_HTTP_PULL` 01-01 passed.
+
+### DPS-EXT-004
+
+- **Component support:** Handled: endpoint properties serialize with `@type` `EndpointProperty`, `name` and `value`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: not exercised by the TCK.
+
+### DPS-EXT-005
+
+- **Component support:** Not handled. Not applicable: Siglet retrieves no agreements (DPS-CB-008).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-EXT-006
+
+- **Component support:** Not handled. Not applicable: Siglet retrieves no agreements (DPS-CB-008).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-EXT-007
+
+- **Component support:** Not handled. Not applicable: Siglet retrieves no agreements (DPS-CB-008).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
 
 ## Authorization profiles
 
 The DPS-OAUTH-* entries of the requirements map apply only to implementations that select the
 `oauth2_client_credentials` profile. Siglet does not: authorization profiles are optional, and Siglet uses its own
 JWT scheme, close to the receiver side of the `oauth2_token_exchange` profile but without claiming it; see
-[Signaling authorization](../README.md#signaling-authorization). The `oauth2_token_exchange` profile is not mapped in
-the requirements map, so no entries track it here. Observations for Siglet's scheme:
+[Signaling authorization](../README.md#signaling-authorization). The DPS-OAUTH-* entries below are therefore not
+applicable; they note Siglet's comparable behavior. The `oauth2_token_exchange` profile is not mapped in the
+requirements map, so no entries track it. Observations for Siglet's scheme:
 
 - Signaling JWTs are verified against a statically configured JWKS; `aud` must equal the configured audience, `scope`
   must contain `dplane-signaling`, `sub` must equal the participant context ID in the path, and `iss` is checked only
@@ -66,49 +708,293 @@ the requirements map, so no entries track it here. Observations for Siglet's sch
   outside the signaling authorization profiles.
 - The TCK run enables signaling authorization, but the pinned TCK has no authorization scenarios.
 
+| Requirement | Status | Open gaps |
+| --- | --- | --- |
+| [DPS-OAUTH-001](#dps-oauth-001) | Not applicable | – |
+| [DPS-OAUTH-002](#dps-oauth-002) | Not applicable | – |
+| [DPS-OAUTH-003](#dps-oauth-003) | Not applicable | – |
+| [DPS-OAUTH-004](#dps-oauth-004) | Not applicable | – |
+| [DPS-OAUTH-005](#dps-oauth-005) | Not applicable | – |
+| [DPS-OAUTH-006](#dps-oauth-006) | Not applicable | – |
+| [DPS-OAUTH-007](#dps-oauth-007) | Not applicable | – |
+
+### DPS-OAUTH-001
+
+- **Component support:** Not handled: Siglet reads no authorization object; signaling keys come from a configured JWKS URL. Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
+### DPS-OAUTH-002
+
+- **Component support:** Not handled: Siglet validates no AuthorizationEntry. Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
+### DPS-OAUTH-003
+
+- **Component support:** Not handled: Siglet's own scheme verifies the signature with the configured JWKS key whose `kid` matches and rejects JWTs without `kid` (Siglet docs). Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
+### DPS-OAUTH-004
+
+- **Component support:** Not handled: Siglet's own scheme requires `sub` to equal the participant context ID in the path, not a `controlplaneId`; Siglet issues no signaling tokens. Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
+### DPS-OAUTH-005
+
+- **Component support:** Not handled under this profile; Siglet's own scheme rejects expired signaling tokens with HTTP 401 (Siglet docs). Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
+### DPS-OAUTH-006
+
+- **Component support:** Not handled: Siglet's own scheme requires `exp`, `aud` and `scope`, `iss` only if configured, and not `iat` (auth). Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
+### DPS-OAUTH-007
+
+- **Component support:** Not handled: Siglet does not check `jti` (auth). Not applicable: Siglet does not select `oauth2_client_credentials`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the pinned TCK has no authorization-profile scenarios.
+
 ## HTTP transfer profile
 
 Obligations are defined in section 8 of the [requirements map](../../../docs/requirements-map.md). Siglet issues and
 receives HTTP-profile DataAddresses with Token Renewal; it does not move data. Token generation, renewal and the
 refresh client are in Siglet's dependency [facet](https://docs.rs/crate/dsdk-facet-core/0.1.1/source/src/)
 (`dsdk-facet-core` `0.1.1`, pinned by Siglet's `Cargo.lock`). The file sharing app is the receiving application for
-pull and verifies Siglet's tokens itself (`SigletJwtDecoder`). Rows describe Siglet's default renewal mode; in
+pull and verifies Siglet's tokens itself (`SigletJwtDecoder`). Entries describe Siglet's default renewal mode; in
 `tx_renewal_support` mode, Siglet uses Tractus-X/EDC property names instead, which neither profile schema allows.
 
-| Requirement ID | Component support and pinned reference | Data path (file sharing app) | Evidence | Status |
-|----------------|----------------------------------------|------------------------------|----------|--------|
-| DPS-HTTP-001 | Application-owned: Siglet does not register with the control plane, so the operator registers it and chooses the advertised `profiles`. Because Siglet moves no data, the operator should advertise only `http-pull` unless another component provides push (DPS-CON-001). The handler selects the transfer type by `flow.profile`. | None. | None. | Not implemented |
-| DPS-HTTP-002 | Partial: the issued `endpointType` is copied from configuration and only checked to be nonempty; the example configures `http-pull`. | None. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
-| DPS-HTTP-003 | Conflict: the issued `endpoint` is configuration and its scheme is not checked; the example's TCK configuration uses `http://`. | Serves `GET /api/dataplane/files`; TLS depends on the deployment. | None. | Not implemented |
-| DPS-HTTP-004 | Not handled: handler `on_started` does not check the scheme of the received `endpoint`. Facet only restricts `refreshEndpoint` to HTTPS, unless `allow_http` is set, as in the example. | None. | None. | Not implemented |
-| DPS-HTTP-005 | Handled for issuing: issued addresses carry `authorization` with `authType` `bearer`. Presenting the token on the consumer side is up to the consumer application. | Accepts the bearer token through Spring's resource server. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
-| DPS-HTTP-006 | Handled: the Rust SDK reads endpoint properties by name and ignores others. | None. | `DP_C_HTTP_PULL` 01-01 passed. | Implemented but unverified |
-| DPS-HTTP-007 | Partial: handler `on_start` returns the configured endpoint and a token at STARTED; HTTPS is not enforced (DPS-HTTP-003). | Provides the pull endpoint. | `DP_P_HTTP_PULL` 01-01 passed. | Not implemented |
-| DPS-HTTP-008 | Partial: with `tokenSource = client`, handler `on_prepare` returns a consumer address with a token, but Siglet moves no data (DPS-CON-001). | None. | Push scenarios failed (HTTP 500). | Not implemented |
-| DPS-HTTP-009 | Handled: `metadata` is only used for optional endpoint mappings; when mappings are configured and none matches, the flow fails. | None. | TCK scenarios run without `metadata`. | Implemented but unverified |
-| DPS-HTTP-010 | Conflict: issued addresses contain Token Renewal properties outside the HTTP schema's property names (Q-08) and may use `http://`. | None. | None. | Not implemented |
-| DPS-TR-001 | Partial: issued addresses always carry `refreshToken`, `expiresIn` and `refreshEndpoint`. Conflict on receipt: handler `read_renewal_properties` rejects a started notification without `authorization`, `refreshToken`, `refreshEndpoint` or `expiresIn`, instead of treating them as optional. | None. | `DP_P_HTTP_PULL` 01-01 and `DP_C_HTTP_PULL` 01-01 passed; `DP_C_HTTP_PULL` 02-01 passed because of the rejection ([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)). | Not implemented |
-| DPS-TR-002 | Handled: `expiresIn` and `exp` both derive from the configured token duration, computed in separate calls. | None. | None. | Implemented but unverified |
-| DPS-TR-003 | Handled: Siglet's refresh handler accepts only the `refresh_token` grant. | None. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
-| DPS-TR-004 | Partial: the refresh token is bound to the flow's `counterPartyId`, a DID only if the control plane uses DIDs (Q-10). | None. | None. | Implemented but unverified |
-| DPS-TR-005 | Handled: the consumer stores the token; facet's token client refreshes it before expiry. | Retrieves the current token from Siglet. | None. | Implemented but unverified |
-| DPS-TR-006 | Partial: facet's client sends refresh requests over HTTPS only unless `allow_http` is set; Siglet's own refresh endpoint URL is not checked. The example uses `http://` with `allow_http`. | None. | None. | Not implemented |
-| DPS-TR-007 | Handled: facet's client signs a JWT with `kid`, `iss` and `sub` set to the participant ID, `aud` set to the counterparty ID, and a `token` claim; these are DIDs only if the participant IDs are (Q-10). | None. | `DP_P_HTTP_PULL` 02-02 passed (provider validation). | Implemented but unverified |
-| DPS-TR-008 | Handled: facet's client uses a rotated refresh token and coordinates concurrent refreshes with a lock; the provider always rotates. | None. | None. | Implemented but unverified |
-| DPS-TR-009 | Handled: facet's verifier requires `kid`, resolves the key from `iss` through did:web, checks `aud`, and compares `iss`, `sub` and `token` with the bound refresh token. | None. | `DP_P_HTTP_PULL` 02-01 and 02-02 passed. | Implemented but unverified |
-| DPS-TR-010 | Handled: the refresh response carries `access_token`, `refresh_token`, `token_type` and `expires_in`. | None. | `DP_P_HTTP_PULL` 01-01 passed. | Implemented but unverified |
-| DPS-TR-011 | Partial: `refreshToken` is nonempty and `expiresIn` is a digit string, but `endpoint` and `refreshEndpoint` may use `http://` (DPS-TR-006, DPS-HTTP-003) and the property names conflict with the HTTP schema (Q-08). | None. | `DP_P_HTTP_PULL` 01-01 passed. | Not implemented |
-| DPS-ATC-001 | Handled: the consumer stores the received token as an opaque string. | None. | None. | Implemented but unverified |
-| DPS-ATC-002 | Conflict: tokens carry `iss`, `sub`, `aud`, `iat`, `exp`, `jti`, and, for `tokenSource = provider`, `agreementId` and `datasetId`, but no `dataFlowId`. | None. | None. | Not implemented |
-| DPS-ATC-003 | Partial: `sub`, `agreementId` and `datasetId` match the flow; `aud` is the provider participant ID rather than the receiving application. | None. | None. | Not implemented |
-| DPS-ATC-004 | Application-owned. | Conflict: `SigletJwtDecoder` checks the signature, issuer and expiry, but not `aud`. | None. | Not implemented |
-| DPS-ATC-005 | Application-owned. | Handled: `SigletJwtDecoder` ignores unknown claims and rejects tokens it cannot verify. | None. | Implemented but unverified |
-| DPS-ATC-006 | Unresolved: additional claims come from operator-configured claim mappings over the flow; whether the signaling `claims` object can be propagated unaltered was not determined. | None. | None. | Unresolved |
-| DPS-ATC-007 | Handled: issued addresses carry no binding indicator. | None. | None. | Implemented but unverified |
-| DPS-ATC-008 | Partial: tokens are JWS-signed with EdDSA and a `kid`, and keys are published at `/keys`, but they do not follow RFC 9068 (`typ` is not `at+jwt`, no `client_id`). | Partial: validates signature, issuer and expiry, not `aud`. | None. | Not implemented |
-| DPS-ATC-009 | Not applicable: Siglet issues JWTs; its `/tokens/verify` endpoint is not RFC 7662 introspection. | None. | None. | Not implemented |
-| DPS-ATC-010 | Not applicable: Siglet issues no CWTs. | None. | None. | Not implemented |
-| DPS-ATC-011 | Partial: renewed tokens keep the claim set and issue new `iat`, `exp` and `jti`, but lack `dataFlowId` (DPS-ATC-002). | None. | None. | Not implemented |
+| Requirement | Status | Open gaps |
+| --- | --- | --- |
+| [DPS-HTTP-001](#dps-http-001) | Not implemented | Profiles registered by the operator |
+| [DPS-HTTP-002](#dps-http-002) | Partially verified | Value not enforced; push unsupported |
+| [DPS-HTTP-003](#dps-http-003) | Not implemented | Issued endpoint scheme not checked |
+| [DPS-HTTP-004](#dps-http-004) | Not implemented | Received endpoint scheme not checked |
+| [DPS-HTTP-005](#dps-http-005) | Partially verified | Presenting and accepting not covered |
+| [DPS-HTTP-006](#dps-http-006) | Implemented but unverified | No scenario mapped |
+| [DPS-HTTP-007](#dps-http-007) | Partially verified | HTTPS not enforced |
+| [DPS-HTTP-008](#dps-http-008) | Not implemented | Push unsupported |
+| [DPS-HTTP-009](#dps-http-009) | Implemented but unverified | No scenario mapped |
+| [DPS-HTTP-010](#dps-http-010) | Not implemented | Property names (Q-08); `http://` |
+| [DPS-TR-001](#dps-tr-001) | Partially verified | Properties required on receipt |
+| [DPS-TR-002](#dps-tr-002) | Implemented but unverified | No scenario |
+| [DPS-TR-003](#dps-tr-003) | Verified against the pinned baseline | – |
+| [DPS-TR-004](#dps-tr-004) | Implemented but unverified | No scenario; DIDs only if used (Q-10) |
+| [DPS-TR-005](#dps-tr-005) | Implemented but unverified | No scenario |
+| [DPS-TR-006](#dps-tr-006) | Not implemented | Own refresh endpoint not checked; `allow_http` |
+| [DPS-TR-007](#dps-tr-007) | Implemented but unverified | Siglet's client not tested |
+| [DPS-TR-008](#dps-tr-008) | Implemented but unverified | No scenario |
+| [DPS-TR-009](#dps-tr-009) | Partially verified | Invalid signature and DID mismatch not covered |
+| [DPS-TR-010](#dps-tr-010) | Partially verified | Renewed token lacks `dataFlowId` |
+| [DPS-TR-011](#dps-tr-011) | Partially verified | `http://` endpoints; property names (Q-08) |
+| [DPS-ATC-001](#dps-atc-001) | Implemented but unverified | No scenario |
+| [DPS-ATC-002](#dps-atc-002) | Not implemented | No `dataFlowId` |
+| [DPS-ATC-003](#dps-atc-003) | Not implemented | `aud` is the provider, not the application |
+| [DPS-ATC-004](#dps-atc-004) | Not implemented | App does not check `aud` |
+| [DPS-ATC-005](#dps-atc-005) | Implemented but unverified | No mapped test |
+| [DPS-ATC-006](#dps-atc-006) | Implemented but unverified | Mappings may alter or collide |
+| [DPS-ATC-007](#dps-atc-007) | Implemented but unverified | No scenario |
+| [DPS-ATC-008](#dps-atc-008) | Not implemented | Not RFC 9068 |
+| [DPS-ATC-009](#dps-atc-009) | Not applicable | – |
+| [DPS-ATC-010](#dps-atc-010) | Not applicable | – |
+| [DPS-ATC-011](#dps-atc-011) | Not implemented | No `dataFlowId` |
+
+### DPS-HTTP-001
+
+- **Component support:** Application-owned: Siglet does not register with the control plane, so the operator registers it and chooses the advertised `profiles`. Because Siglet moves no data, the operator should advertise only `http-pull` unless another component provides push (DPS-CON-001). The handler selects the transfer type by `flow.profile`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-HTTP-002
+
+- **Component support:** Partial: the issued `endpointType` is copied from configuration and only checked to be nonempty; the example configures `http-pull`.
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_HTTP_PULL` 01-01 passed with the example's configuration. Siglet does not enforce the value, so the result depends on configuration; push is not supported.
+
+### DPS-HTTP-003
+
+- **Component support:** Conflict: the issued `endpoint` is configuration and its scheme is not checked; the example's TCK configuration uses `http://`.
+- **Data path (file sharing app):** Serves `GET /api/dataplane/files`; TLS depends on the deployment.
+- **Evidence:** None.
+
+### DPS-HTTP-004
+
+- **Component support:** Not handled: handler `on_started` does not check the scheme of the received `endpoint`. Facet only restricts `refreshEndpoint` to HTTPS, unless `allow_http` is set, as in the example.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-HTTP-005
+
+- **Component support:** Handled for issuing: issued addresses carry `authorization` with `authType` `bearer`. Presenting the token on the consumer side is up to the consumer application.
+- **Data path (file sharing app):** Accepts the bearer token through Spring's resource server.
+- **Evidence:** Issuing verified by `DP_P_HTTP_PULL` 01-01. Presenting the token (requesting party) and accepting it (file sharing app) are not exercised by the TCK.
+
+### DPS-HTTP-006
+
+- **Component support:** Handled: the Rust SDK reads endpoint properties by name and ignores others.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the scenario map maps no scenario to this requirement.
+
+### DPS-HTTP-007
+
+- **Component support:** Partial: handler `on_start` returns the configured endpoint and a token at STARTED; HTTPS is not enforced (DPS-HTTP-003).
+- **Data path (file sharing app):** Provides the pull endpoint.
+- **Evidence:** Address at STARTED verified by `DP_P_HTTP_PULL` 01-01 (address only). Not implemented: HTTPS is not enforced (DPS-HTTP-003).
+
+### DPS-HTTP-008
+
+- **Component support:** Partial: with `tokenSource = client`, handler `on_prepare` returns a consumer address with a token, but Siglet moves no data (DPS-CON-001).
+- **Data path (file sharing app):** None.
+- **Evidence:** Push scenarios failed (HTTP 500).
+
+### DPS-HTTP-009
+
+- **Component support:** Handled: `metadata` is only used for optional endpoint mappings; when mappings are configured and none matches, the flow fails.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: the scenario map maps no scenario to this requirement. The TCK scenarios send no `metadata` and the TCK configuration has no endpoint mappings.
+
+### DPS-HTTP-010
+
+- **Component support:** Conflict: issued addresses contain Token Renewal properties outside the HTTP schema's property names (Q-08) and may use `http://`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-TR-001
+
+- **Component support:** Partial: issued addresses always carry `refreshToken`, `expiresIn` and `refreshEndpoint`. Conflict on receipt: handler `read_renewal_properties` rejects a started notification without `authorization`, `refreshToken`, `refreshEndpoint` or `expiresIn`, instead of treating them as optional.
+- **Data path (file sharing app):** None.
+- **Evidence:** Issued properties verified by `DP_P_HTTP_PULL` 01-01; accepting them on receipt by `DP_C_HTTP_PULL` 01-01. Not implemented: treating them as optional on receipt. `DP_C_HTTP_PULL` 02-01 passed only because of that rejection ([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)).
+
+### DPS-TR-002
+
+- **Component support:** Handled: `expiresIn` and `exp` both derive from the configured token duration, computed in separate calls.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario compares `expiresIn` with `exp`; based on source reading only.
+
+### DPS-TR-003
+
+- **Component support:** Handled: Siglet's refresh handler accepts only the `refresh_token` grant.
+- **Data path (file sharing app):** None.
+- **Evidence:** `DP_P_HTTP_PULL` 01-01 passed: a `refresh_token` grant returns a new access token.
+
+### DPS-TR-004
+
+- **Component support:** Partial: the refresh token is bound to the flow's `counterPartyId`, a DID only if the control plane uses DIDs (Q-10).
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario presents a refresh token bound to another participant; based on source reading only.
+
+### DPS-TR-005
+
+- **Component support:** Handled: the consumer stores the token; facet's token client refreshes it before expiry.
+- **Data path (file sharing app):** Retrieves the current token from Siglet.
+- **Evidence:** None: no scenario lets a token expire on the consumer; based on source reading only.
+
+### DPS-TR-006
+
+- **Component support:** Partial: facet's client sends refresh requests over HTTPS only unless `allow_http` is set; Siglet's own refresh endpoint URL is not checked. The example uses `http://` with `allow_http`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-TR-007
+
+- **Component support:** Handled: facet's client signs a JWT with `kid`, `iss` and `sub` set to the participant ID, `aud` set to the counterparty ID, and a `token` claim; these are DIDs only if the participant IDs are (Q-10).
+- **Data path (file sharing app):** None.
+- **Evidence:** None for Siglet's client: the mapped `DP_P_HTTP_PULL` 02-02 passed, but it tests how Siglet as provider validates the TCK's client token.
+
+### DPS-TR-008
+
+- **Component support:** Handled: facet's client uses a rotated refresh token and coordinates concurrent refreshes with a lock; the provider always rotates.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario rotates refresh tokens or refreshes concurrently; based on source reading only.
+
+### DPS-TR-009
+
+- **Component support:** Handled: facet's verifier requires `kid`, resolves the key from `iss` through did:web, checks `aud`, and compares `iss`, `sub` and `token` with the bound refresh token.
+- **Data path (file sharing app):** None.
+- **Evidence:** A valid request, with the key resolved from `iss`, is accepted (`DP_P_HTTP_PULL` 01-01); an unknown refresh token and a wrong `aud` are rejected (02-01, 02-02). Not covered: rejection for an invalid signature or `kid`, and for a client DID that differs from the bound one.
+
+### DPS-TR-010
+
+- **Component support:** Handled: the refresh response carries `access_token`, `refresh_token`, `token_type` and `expires_in`.
+- **Data path (file sharing app):** None.
+- **Evidence:** Token response with `access_token` and `token_type` verified by `DP_P_HTTP_PULL` 01-01. Not implemented: the renewed token lacks `dataFlowId` (DPS-ATC-011).
+
+### DPS-TR-011
+
+- **Component support:** Partial: `refreshToken` is nonempty and `expiresIn` is a digit string, but `endpoint` and `refreshEndpoint` may use `http://` (DPS-TR-006, DPS-HTTP-003) and the property names conflict with the HTTP schema (Q-08).
+- **Data path (file sharing app):** None.
+- **Evidence:** Property values verified by `DP_P_HTTP_PULL` 01-01. Not implemented: `http://` endpoints and the property-name conflict (Q-08).
+
+### DPS-ATC-001
+
+- **Component support:** Handled: the consumer stores the received token as an opaque string.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario exercises the consumer's use of the token; based on source reading only.
+
+### DPS-ATC-002
+
+- **Component support:** Conflict: tokens carry `iss`, `sub`, `aud`, `iat`, `exp`, `jti`, and, for `tokenSource = provider`, `agreementId` and `datasetId`, but no `dataFlowId`.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-ATC-003
+
+- **Component support:** Partial: `sub`, `agreementId` and `datasetId` match the flow; `aud` is the provider participant ID rather than the receiving application.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-ATC-004
+
+- **Component support:** Application-owned.
+- **Data path (file sharing app):** Conflict: `SigletJwtDecoder` checks the signature, issuer and expiry, but not `aud`.
+- **Evidence:** None.
+
+### DPS-ATC-005
+
+- **Component support:** Application-owned.
+- **Data path (file sharing app):** Handled: `SigletJwtDecoder` ignores unknown claims and rejects tokens it cannot verify.
+- **Evidence:** None: the TCK does not exercise the file sharing app, and its tests are not mapped to this requirement.
+
+### DPS-ATC-006
+
+- **Component support:** Partial: claim mappings can copy entries of the `claims` object into the token (`flow.claims.<name>`, [projection](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/siglet/src/claim_mapper/projection.rs)) under an operator-chosen name. JSON-encoded string values are unwrapped, which can change the value, and only the reserved claims `iss`, `sub`, `aud`, `exp`, `iat`, `nbf` and `jti` are refused ([token manager](https://docs.rs/crate/dsdk-facet-core/0.1.1/source/src/token/manager/mod.rs)); a mapping may override `agreementId` or `datasetId`. The example's configuration propagates no `claims` entries.
+- **Data path (file sharing app):** None; uses no propagated claims.
+- **Evidence:** None: source reading only.
+
+### DPS-ATC-007
+
+- **Component support:** Handled: issued addresses carry no binding indicator.
+- **Data path (file sharing app):** None.
+- **Evidence:** None: no scenario checks for a binding indicator; based on source reading only.
+
+### DPS-ATC-008
+
+- **Component support:** Partial: tokens are JWS-signed with EdDSA and a `kid`, and keys are published at `/keys`, but they do not follow RFC 9068 (`typ` is not `at+jwt`, no `client_id`).
+- **Data path (file sharing app):** Partial: validates signature, issuer and expiry, not `aud`.
+- **Evidence:** None.
+
+### DPS-ATC-009
+
+- **Component support:** Not applicable: Siglet issues JWTs; its `/tokens/verify` endpoint is not RFC 7662 introspection.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-ATC-010
+
+- **Component support:** Not applicable: Siglet issues no CWTs.
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
+
+### DPS-ATC-011
+
+- **Component support:** Partial: renewed tokens keep the claim set and issue new `iat`, `exp` and `jti`, but lack `dataFlowId` (DPS-ATC-002).
+- **Data path (file sharing app):** None.
+- **Evidence:** None.
 
 ## TCK run
 
@@ -128,9 +1014,11 @@ Raw reports are written to `examples/siglet-file-sharing/build/reports/tck/` and
 Derived from the 2026-12-07 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
 under every requirement it maps to, although it usually fails at one step; the
 [recorded result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on
-DPS-API-020 and DPS-MSG-018 (status polling) and on accepting the TCK's message fields. Requirements not listed have
-no TCK evidence. No status is promoted: Siglet's status codes were not inspected, and the passed scenarios do not
-check them. `DP_C_HTTP_PULL` 02-01 maps to no requirement
+routes below the base URL (DPS-MSG-002), status polling (DPS-API-020, DPS-MSG-018) and accepting the TCK's valid
+message fields (DPS-MSG-003 to DPS-MSG-011); the passed scenarios are evidence for these, and their prepare, start and
+resume responses for the checked `dataFlowId` and `state` (DPS-MSG-014, DPS-MSG-015). Requirements not listed have
+no TCK evidence. A requirement is verified only if every scenario mapped to it passed and the scenarios cover the
+obligation, and partially verified if they cover part of it; the ledger entries name the rest. `DP_C_HTTP_PULL` 02-01 maps to no requirement
 ([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)).
 
 | Requirement ID | Passed | Failed |
@@ -155,6 +1043,7 @@ check them. `DP_C_HTTP_PULL` 02-01 maps to no requirement
 | DPS-API-006 | `DP_P_PULL` 01-01, 01-02; `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | `DP_P_PUSH` 01-01 |
 | DPS-API-008 | – | `DP_P_PUSH` 01-01 |
 | DPS-API-010 | `DP_C_PULL` 01-01; `DP_C_HTTP_PULL` 01-01, 02-01 | `DP_C_PULL` 01-02, 02-01, 02-02; `DP_C_PUSH` 01-01 |
+| DPS-API-011 | – | `DP_C_PUSH` 01-01 |
 | DPS-API-013 | `DP_P_PULL` 02-01 | `DP_P_PULL` 02-02; `DP_C_PULL` 02-01, 02-02; `DP_P_PUSH` 02-01, 02-02; `DP_C_PUSH` 02-01, 02-02 |
 | DPS-API-015 | `DP_P_PULL` 02-01 | `DP_C_PULL` 02-01; `DP_P_PUSH` 02-01; `DP_C_PUSH` 02-01 |
 | DPS-API-017 | `DP_P_PULL` 01-02 | `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-02; `DP_P_PUSH` 01-02, 02-02; `DP_C_PUSH` 01-02, 02-02 |
@@ -176,6 +1065,4 @@ check them. `DP_C_HTTP_PULL` 02-01 maps to no requirement
 ## Open questions
 
 - Whether Siglet `v0.1.7` with Rust SDK `0.1.3` targets signaling `v1.0-RC4`; check before relying on it.
-- How Siglet maps handler errors to HTTP status codes in general. The TCK run shows HTTP 500 for an unsupported
-  transfer type, a missing token on terminate/suspend, and a started notification with an invalid DataAddress.
 - How the control plane sets `metadata.fileId` in the start message; not part of the pinned sources.

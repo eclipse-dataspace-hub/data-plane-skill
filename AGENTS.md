@@ -137,7 +137,13 @@ Each implementation keeps its own ledger, keyed by requirement ID, with the foll
 | SDK support    | Handled, partial, application-owned, or unresolved, with references to the pinned SDK or component. |
 | Implementation | Relevant classes or methods; mark missing implementation explicitly.                              |
 | Evidence       | Applicable TCK scenario and/or local test, with result references when available.                 |
-| Status         | Unresolved, not implemented, implemented but unverified, or verified against the pinned baseline. |
+| Status         | Unresolved, not applicable, not implemented, implemented but unverified, partially verified, or verified against the pinned baseline. |
+
+List every requirement of the map in the ledger. Mark a requirement as not applicable only if its applicability
+condition does not hold for the implementation, for example an optional profile it does not select, and state why.
+Keep the ledger readable when rendered: list each requirement in a summary table with its ID, status and a few words
+on the open gaps, linked to a detail section headed by the requirement ID that holds the other fields as a list. Do not
+put long text in table cells.
 
 ### Coverage and navigation
 
@@ -238,6 +244,8 @@ Do not describe commands as available until they are implemented.
   feature, TCK/specification conflict, or environment failure. Explain the cause; do not just repeat the TCK message.
 - In the implementation ledger, cite TCK evidence by scenario ID and local tests by test class and method. Mark a
   requirement as verified only if every scenario and test mapped to it passed and together they cover the obligation.
+  Mark it as partially verified if passing scenarios or tests cover part of the obligation, and name the rest: the
+  parts that are not implemented, and the parts that no passing scenario or test covers.
   Record requirements without TCK coverage as gaps or cover them with local tests.
 - The results recorded for the examples show how a run was evaluated. They are not evidence for any other
   implementation: run the TCK and the tests against your own implementation and record your own result.
