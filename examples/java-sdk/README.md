@@ -1,8 +1,8 @@
 # Java SDK example
 
 The instructional example in `examples/java-sdk` uses Java 21+ and the pinned Eclipse
-Dataplane SDK **1.2.1**. It transfers only the fixed JSON body of the shared
-[stand-in backend](../../docs/stand-in-backend.md); dataset IDs do not select real data. It is a synthetic development fixture,
+Dataplane SDK **1.2.1**. It transfers only the fixed JSON body of its
+[stand-in backend](#stand-in-backend); dataset IDs do not select real data. It is a synthetic development fixture,
 not a production data plane or control plane, and does **not** claim DPS conformance.
 
 The application registers the **unmodified SDK `DataPlaneSignalingApiController`**
@@ -21,7 +21,7 @@ configuration, readiness, evidence, failure reporting and cleanup.
 
 - Unmodified SDK signaling and registration controllers; SDK default in-memory stores.
 - SDK actions delegate HTTP transfer jobs to `BackendService`.
-- `TransferController` serves the [stand-in backend](../../docs/stand-in-backend.md) endpoints
+- `TransferController` serves the [stand-in backend](#stand-in-backend) endpoints
   `GET /transfer/pull` and `POST /transfer/push`; both push and pull are implemented in both roles.
 - Preparation/startup are synchronous; transfer execution and completion callbacks run in the background.
 - OAuth client credentials protect the SDK's authenticated signaling routes, with accepted SDK limitations.
@@ -63,7 +63,7 @@ Source paths are relative to `src/main/java/org/eclipse/dataspacehub/example/dat
 | --- | --- | --- |
 | Wiring | `DataplaneApplication` | Configures the SDK `Dataplane` (OAuth, profiles, actions), registers controllers, forwards backend completion and errors to `OutcomeReporter`, and optionally registers at a control plane. |
 | Signaling actions | `logic/OnPrepareAction`, `OnStartAction`, `OnStartedAction`, `OnCompletedAction`, `OnTerminateAction`; `InvalidRequest`, `EndpointTypes`, `FlowStateLookup`, `OutcomeReporter` | Application-owned part of each signaling message: validate DataAddresses, return the sink or source address, submit and cancel transfer jobs, and report backend results. Invalid input becomes HTTP 400; requests that conflict with the stored flow become HTTP 409. |
-| Backend execution | `backend/BackendService`, `api/TransferController` | Runs push and pull HTTP transfers against the [stand-in backend](../../docs/stand-in-backend.md) and serves its endpoints. Independent of the SDK. |
+| Backend execution | `backend/BackendService`, `api/TransferController` | Runs push and pull HTTP transfers against the [stand-in backend](#stand-in-backend) and serves its endpoints. Independent of the SDK. |
 | Configuration | `config/ConfigProvider`, `PropertiesReader`, `OAuthConfiguration`, `TlsConfiguration`, `HttpsRequirement` | Reads properties and environment variables; validates the OAuth, TLS and HTTPS-address configuration. |
 | HTTP server | `server/JettyManager`, `ObjectMapperProvider` | Hosts the SDK controllers and `TransferController` in Jetty/Jersey, over HTTP or, if configured, HTTPS. |
 | Unit tests | `logic/*ActionTest`, `ActionTestSupport`; `config/ConfigurationTest` | Actions and configuration validation in isolation. |
@@ -74,14 +74,37 @@ Source paths are relative to `src/main/java/org/eclipse/dataspacehub/example/dat
 Per-requirement SDK support, implementation references, and evidence for this example are tracked in
 [docs/requirements-ledger.md](docs/requirements-ledger.md).
 
-### Deviations from the stand-in backend
+### Stand-in backend
 
-The example follows the shared [stand-in backend](../../docs/stand-in-backend.md) definition. HTTPS is supported
-but not enabled by default, which is a development-only deviation:
+The data transfer is a synthetic HTTP backend that stands in for a real transfer technology. It exists only to
+exercise the SDK integration, which is what the example demonstrates; replace it with the actual technology. It adds
+no protocol requirements.
 
-| Stand-in definition | Default configuration | HTTPS configuration |
+It follows the [HTTP Transfer Profile](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md)
+(section 8.1 of the [requirements map](../../docs/requirements-map.md#81-http-profile)) with the `profile` and
+`endpointType` values `https://w3id.org/dspace-sig/profile/http-push` and `…/http-pull`, in both roles. The optional
+Token Renewal and Access Token Claims profiles are not used.
+
+| Endpoint | Exposed by | Method and path | Success response |
+| --- | --- | --- | --- |
+| Pull source | Provider, pull | `GET <transfer-base>/transfer/pull` | HTTP 200, `application/json`, the payload below |
+| Push sink | Consumer, push | `POST <transfer-base>/transfer/push`, any body | HTTP 200 with an empty body |
+
+The pull source returns, and a push provider sends, this fixed payload, the same for every data flow and dataset:
+
+```json
+{"source":"dps-stand-in-backend","version":1,"payload":"Synthetic stand-in payload"}
+```
+
+One successful response is the entire, finite transfer. Clients treat any 2xx response as success and any other
+status or I/O failure as a transfer error. The paths are static and do not distinguish data flows. The endpoints
+issue and check no tokens (DPS-HTTP-005), so they are unprotected; this is a development-only limitation.
+
+HTTPS is supported but not enabled by default, which is a development-only deviation from the HTTP profile:
+
+| HTTP profile | Default configuration | HTTPS configuration |
 | --- | --- | --- |
-| HTTPS `endpoint`; non-HTTPS addresses rejected | Plain HTTP; received addresses are not checked for HTTPS | `DATAPLANE_TLS_KEYSTORE_*` serves signaling and transfer endpoints over HTTPS; `DATAPLANE_TRANSFER_REQUIRE_HTTPS=true` rejects non-HTTPS DataAddresses with HTTP 400 |
+| HTTPS `endpoint`; non-HTTPS addresses rejected (DPS-HTTP-003, DPS-HTTP-004) | Plain HTTP; received addresses are not checked for HTTPS | `DATAPLANE_TLS_KEYSTORE_*` serves signaling and transfer endpoints over HTTPS; `DATAPLANE_TRANSFER_REQUIRE_HTTPS=true` rejects non-HTTPS DataAddresses with HTTP 400 |
 
 Plain HTTP is the default because it keeps local development and the TCK free of certificates: the pinned TCK
 sends plain-HTTP DataAddresses and would have to trust the server certificate. The default does not conform to the
@@ -92,13 +115,8 @@ in front of the application and enable only the address check.
 
 ### Behavior
 
-Exactly two static backend endpoints are served by the same server. They are advertised relative to
-`dataplane.transfer.url`, which defaults to `dataplane.url`:
-
-- `GET <transfer-base>/transfer/pull` returns the
-  [stand-in pull response body](../../docs/stand-in-backend.md#pull-response-body) as `application/json`.
-- `POST <transfer-base>/transfer/push` consumes any request body and returns HTTP 200 with an empty body.
-  As push provider, the backend sends the same JSON body with `Content-Type: application/json`.
+The two stand-in endpoints are served by the same server as the signaling API and advertised relative to
+`dataplane.transfer.url` (`<transfer-base>`), which defaults to `dataplane.url`.
 
 `OnPrepareAction` returns synchronous **200 / PREPARED**: push advertises the static
 sink DataAddress; pull is a no-op. `OnStartAction` accepts a push POST job and returns
@@ -220,7 +238,7 @@ java -jar build/libs/Example-Java-SDK-Dataplane-all.jar
 ### Test suites
 
 The tests cover the integration with the SDK: the actions, configuration, signaling status codes, OAuth, TLS, and
-complete transfers in each role. They do not test the [stand-in backend](../../docs/stand-in-backend.md) (`BackendService`,
+complete transfers in each role. They do not test the [stand-in backend](#stand-in-backend) (`BackendService`,
 `TransferController`) on its own, because a real data plane replaces it with its transfer technology. Testing that
 backend logic is up to the implementer, following the technology's and the project's own testing practices, and is out
 of scope for this example.
@@ -428,7 +446,7 @@ Advertised backend addresses must also be reachable from their callers.
 
 Startup logs `Data plane started. Listening on port ...`. A basic HTTP probe is
 `GET <dataplane.transfer.url>/transfer/pull`, which should return HTTP 200 and the
-[stand-in pull response body](../../docs/stand-in-backend.md#pull-response-body). This proves HTTP/backend reachability, **not** OAuth readiness,
+[stand-in payload](#stand-in-backend). This proves HTTP/backend reachability, **not** OAuth readiness,
 peer registration, callback reachability or conformance.
 
 The example has deliberately no dedicated health or readiness endpoint. For the local
@@ -796,7 +814,7 @@ SDK 1.2.1 verifies signatures against its constructor JWKS and requires `sub`;
 Nimbus's default temporal checks reject expired tokens with its default clock skew.
 It does **not** enforce all pinned-profile claims: no explicit expected issuer,
 audience or required `iat`/`exp` checks, replay protection, or strict Bearer-prefix
-validation. This incomplete enforcement is user-accepted for now, not conformance.
+validation. This incomplete enforcement is accepted for now, not conformance.
 No application claim validator or authorization framework has been added.
 
 The unmodified SDK controller authenticates **prepare/start only**. Status,

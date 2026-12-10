@@ -8,13 +8,6 @@ Eclipse Dataplane Signaling specification.
 It is not a control-plane implementation project. Production control-plane functionality belongs to
 Eclipse Dataspace Components (EDC).
 
-## Project status
-
-This package is being bootstrapped. Instructions marked [TODO] are unresolved, not working configuration.
-
-Do not invent versions, commands, SDK capabilities, or protocol requirements. If an unresolved detail blocks
-implementation, identify the blocker and ask for clarification.
-
 ## Authoritative sources
 
 - Signaling specification: https://github.com/eclipse-dataplane-signaling/dataplane-signaling
@@ -53,15 +46,51 @@ versions in [examples/README.md](examples/README.md) and the example READMEs are
 tested with; they are guidance, not requirements for a new data plane. The versions a new data plane uses are chosen
 by the person instructing the agent, and such instructions take precedence. Without them, use the example's versions
 and do not choose different ones on your own. Any SDK or component version must be compatible with the shared
-baseline. An approach whose version is still marked [TODO] has no tested version: ask which version to use before
-implementing against it. Do not upgrade the versions pinned in the examples themselves without approval.
+baseline. An SDK or component without an example here, such as the Rust SDK, has no tested version: ask which version
+to use before implementing against it. Do not upgrade the versions pinned in the examples themselves without approval.
 
 ## Choosing an integration approach
 
-Supported approaches are SDK-based (Java SDK, Rust SDK) and a pre-built signaling component where only the data path is
-implemented (Siglet). Before implementing, evaluate them against the requirements of the transfer at hand using the
-criteria in [examples/README.md](examples/README.md#choosing-an-approach), and record the decision and its rationale.
-If the transfer requirements are insufficient to decide, ask for clarification.
+Every approach must meet the obligations in the [requirements map](docs/requirements-map.md) against the shared
+baseline; approaches differ in **which obligations the chosen SDK or component handles and which the application must
+implement**.
+
+| Approach | What you implement | What is provided | Examples |
+| --- | --- | --- | --- |
+| **SDK-based** | Lifecycle callbacks that drive the transfer technology, plus configuration, registration, and wiring. | Signaling endpoints, message handling, and data-flow state management, to the extent the pinned SDK supports them. | [Java SDK](examples/README.md#java-sdk) |
+| **Pre-built signaling component** | Only the data path: the data infrastructure verifies tokens issued by the component and serves or retrieves data. | A deployable data plane that implements signaling and issues and manages access tokens for each flow. | [Siglet](examples/README.md#siglet) |
+| **Without an SDK or component** | All responsibilities: signaling endpoints, data-flow state, outbound callbacks, registration, and the transfer itself. | No signaling functionality; the [requirements map](docs/requirements-map.md) defines what to implement. The shared [TCK setup](tck/README.md) can still be used. | None |
+
+The SDK-based approach is not limited to Java: a [Rust SDK](https://github.com/eclipse-dataplane-core/dataplane-sdk-rust)
+is also available and can be used instead of the Java SDK, for example when the transfer technology or the runtime
+favors Rust. This repository has no Rust example, no tested version and no ledger for it. Use the Java SDK example as
+the reference for the integration's structure, but check which obligations the Rust SDK handles against its pinned
+source, and ask which version to use before implementing against it.
+
+Implementing the specification without an SDK or component is also possible, for example when no SDK fits the
+language or runtime, or an existing application already provides the HTTP, state and authorization infrastructure. All
+obligations are then application-owned, and the examples serve only as illustrations of the protocol flow. The
+[design considerations](docs/design-considerations.md) list the responsibilities such an implementation must cover.
+
+Before implementing, evaluate the approaches against the requirements of the transfer at hand and record the decision
+and its rationale in the implementation's documentation. If the requirements are insufficient to decide, ask for
+clarification rather than guessing. Consider in particular:
+
+- **Who moves the data.** Whether data is accessed through an existing, token-protected endpoint, or the data plane
+  must actively send, retrieve, or transform data.
+- **Transfer types and lifecycle.** Required roles (provider, consumer), push and/or pull, finite or non-finite data,
+  asynchronous preparation/startup, completion reporting, suspension/resumption, and termination behavior.
+- **Language and runtime.** Fit with the transfer technology's client libraries, team skills, and deployment platform.
+- **Security model.** The authorization profile for signaling, and how access to the data path is authorized.
+  Profiles are optional and chosen per implementation; an approach that uses a different profile or scheme than an
+  example is not deficient for that reason.
+- **Operational dependencies.** Persistence, key management, and other infrastructure the approach requires.
+- **Coverage and evidence.** Which requirement-map obligations the SDK or component handles, which remain
+  application-owned, and whether a TCK setup exists. Check the pinned source; do not infer support from names.
+
+Do not treat an example's scope as the limit of an approach: an example may cover a subset of what its SDK or
+component supports.
+
 
 ## Scope and responsibilities
 
@@ -89,12 +118,12 @@ Current entry points:
 
 - `AGENTS.md`: agent instructions.
 - `README.md`: human-oriented introduction and repository overview.
-- `examples/README.md`: integration approaches, selection criteria, and per-example pinned versions and status.
+- `examples/README.md`: the examples, the approach each demonstrates, and their pinned versions and status.
 - `examples/java-sdk/README.md`: the Java SDK example's architecture, commands, configuration, TCK execution, and
   limitations.
 - `docs/requirements-map.md`: implementation-independent specification obligations and source links.
-- `docs/stand-in-backend.md`: the synthetic HTTP backend shared by all examples as a stand-in for a real transfer
-  technology.
+- `docs/design-considerations.md`: the responsibilities every data plane covers, where they interact, and the
+  design decisions to make and record, without prescribing an architecture.
 - `examples/java-sdk/docs/requirements-ledger.md`: the Java SDK example's SDK support, implementation, and evidence
   tracking against the requirements map.
 - `examples/siglet-file-sharing/README.md`: Siglet example referencing the external file sharing app; integration
@@ -103,9 +132,6 @@ Current entry points:
 - `tck/README.md`: the shared Docker Compose setup for running the pinned TCK, and how to add it to an implementation.
 - `tck/scenario-map.md`: the pinned TCK scenarios mapped to requirement IDs, known TCK issues, and requirements the
   TCK does not exercise.
-
-[TODO]: Add links to architecture guidance as it is created. Do not assume
-planned files already exist.
 
 ## Specification implementation guidance
 
@@ -177,6 +203,8 @@ control-plane behavior only as context needed to understand those obligations; d
 - Separate signaling integration from backend-specific transfer logic.
 - Preserve protocol-defined lifecycle, payload, and error semantics.
 - Do not infer normative requirements solely from examples or passing tests.
+- Do not invent versions, commands, SDK capabilities, or protocol requirements. If an unresolved detail blocks
+  implementation, identify the blocker and ask for clarification.
 - Keep changes focused; preserve unrelated user changes.
 - Surface errors explicitly. Do not hide failures behind success responses.
 - Use clear, concise failure messages; propagate failures and log those that cannot be returned to a caller. Follow
@@ -215,7 +243,6 @@ directory, not the repository root.
   described in the pinned remote repositories linked from its README. Conformance `./tck/run-tck.sh` (requires Docker
   with Compose) runs the full pinned suite against the unmodified Siglet image with a dev-mode Vault and a mock OAuth
   server. Its last recorded run passed 9 of 28 scenarios; see `examples/siglet-file-sharing/README.md`.
-- Rust SDK: [TODO] until its example is pinned and assessed.
 
 Do not describe commands as available until they are implemented.
 
@@ -228,7 +255,7 @@ Do not describe commands as available until they are implemented.
 - Report conformance against the specific baseline and scenarios exercised. A TCK pass is not proof of every requirement
   or production readiness.
 - Preserve useful results and logs without exposing sensitive information.
-- The examples' tests cover the SDK or component integration, not the stand-in backend. Test the backend for the actual
+- The examples' tests cover the SDK or component integration, not their data path. Test the backend for the actual
   transfer technology as that technology and the project require; the examples do not prescribe how.
 
 ### Recording conformance results

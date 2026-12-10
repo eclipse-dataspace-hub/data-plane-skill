@@ -16,7 +16,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * Stand-in HTTP transfer backend as defined in {@code docs/stand-in-backend.md}.
+ * Stand-in HTTP transfer backend as described in the example's README.
  *
  * <p>Endpoints use whatever scheme the configured transfer base URL has, which defaults to plain HTTP for local
  * development. The HTTP Transfer Profile requires HTTPS endpoints and rejection of non-HTTPS addresses; HTTPS is

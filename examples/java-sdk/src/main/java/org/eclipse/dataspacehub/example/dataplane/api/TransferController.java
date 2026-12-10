@@ -13,7 +13,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Stand-in HTTP transfer endpoints as defined in {@code docs/stand-in-backend.md}. Replace with the actual transfer
+ * Stand-in HTTP transfer endpoints as described in the example's README. Replace with the actual transfer
  * technology when building a real data plane.
  */
 @Path("/transfer")

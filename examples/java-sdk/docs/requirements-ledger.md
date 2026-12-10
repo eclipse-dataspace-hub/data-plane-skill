@@ -719,7 +719,7 @@ failure message of `DP_P_HTTP_PULL` changed. Raw reports are written to
 ## HTTP transfer profile (DPS-HTTP-*, DPS-TR-*, DPS-ATC-*)
 
 Obligations are defined in section 8 of the [requirements map](../../../docs/requirements-map.md). The example
-implements the HTTP profile through the [stand-in backend](../../../docs/stand-in-backend.md) in both directions and
+implements the HTTP profile through the [stand-in backend](../README.md#stand-in-backend) in both directions and
 roles, without access tokens and without the optional Token Renewal and Access Token Claims profiles. The SDK has no
 HTTP-profile support; all entries are application-owned. HTTPS on the data path is opt-in: by default the example
 serves plain HTTP and accepts `http://` addresses, logging a warning, so that local development and the TCK work
@@ -979,7 +979,7 @@ outside the map remain unmapped; the TCK does not test authorization profiles. R
 [`Oauth2ClientCredentialsAuthorization`, v1.2.1](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
 All entries have at most partial local evidence and no TCK evidence.
 
-Claim validation gaps, accepted by the user for now, are recorded under DPS-OAUTH-005 to DPS-OAUTH-007.
+Claim validation gaps, accepted for now, are recorded under DPS-OAUTH-005 to DPS-OAUTH-007.
 Only SDK prepare/start authenticate; status/completed without a header still succeed.
 SDK 1.2.1 strips seven characters without validating the Bearer scheme.
 Other lifecycle and registration/deletion routes are unprotected.
@@ -1031,11 +1031,11 @@ limitations, not production security or verified protocol behavior.
 ### DPS-OAUTH-006
 
 - **Obligation and applicability (context):** Access tokens MUST be JWTs with `iss`, `sub`, `aud`, `iat` and `exp`. Applies to incoming control-plane tokens; the data plane's own tokens are issued by its OAuth server.
-- **SDK support and implementation:** Partial: SDK `Oauth2ClientCredentialsAuthorization.extractCallerId` processes signed JWTs with Nimbus and requires `sub`. It has no expected issuer or audience and does not require `iat` or `exp`; the user accepts these gaps for now. Main adds no claim validator.
+- **SDK support and implementation:** Partial: SDK `Oauth2ClientCredentialsAuthorization.extractCallerId` processes signed JWTs with Nimbus and requires `sub`. It has no expected issuer or audience and does not require `iat` or `exp`; these gaps are accepted for now. Main adds no claim validator.
 - **Evidence and limitations:** `OAuthIntegrationTest.prepare_invalidAuthorization_shouldReturn401WithoutPersistingFlow` rejects unsigned and subject-less tokens. Not implemented: rejection of tokens without `iss`, `aud`, `iat` or `exp`, or with a wrong `aud`.
 
 ### DPS-OAUTH-007
 
 - **Obligation and applicability (context):** Tokens SHOULD contain `jti`, and receivers SHOULD use it to reject replays. Applies to incoming tokens.
-- **SDK support and implementation:** Application-owned: the SDK does not read `jti`; the example has no replay detection. The user accepts this gap for now.
+- **SDK support and implementation:** Application-owned: the SDK does not read `jti`; the example has no replay detection. This gap is accepted for now.
 - **Evidence and limitations:** None.

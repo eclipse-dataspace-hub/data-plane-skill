@@ -1,7 +1,7 @@
 # Siglet example: file sharing app (external)
 
 This example shows the **pre-built signaling component** approach (see the
-[examples index](../README.md#integration-approaches)). [Siglet](https://github.com/eclipse-dataplane-core/siglet)
+[integration approaches](../../AGENTS.md#choosing-an-integration-approach)). [Siglet](https://github.com/eclipse-dataplane-core/siglet)
 implements Data Plane Signaling and issues access tokens. The application implements only the data path: an HTTP
 endpoint that verifies Siglet-issued tokens and serves data. The reference application is the
 [file sharing app](https://github.com/eclipse-dataspace-hub/file-sharing-app), deployed together with Siglet in
@@ -36,7 +36,7 @@ Choose Siglet when access to an HTTP endpoint protected by a bearer token is eno
 pulls the data actively, and the data plane does not need to move, transform, or track data itself. In return, the
 data path needs no signaling code. Choose an SDK-based approach (see the [Java SDK example](../java-sdk/README.md))
 when the data plane must push data, run its own transfer logic, or report transfer progress such as completion.
-Evaluate against the criteria in the [examples index](../README.md#choosing-an-approach) and record the decision.
+Evaluate against the criteria in [AGENTS.md](../../AGENTS.md#choosing-an-integration-approach) and record the decision.
 
 ## Architecture
 
@@ -270,15 +270,13 @@ Siglet's own [TCK test](https://github.com/eclipse-dataplane-core/siglet/blob/v0
 differs from this run: it uses TCK `1.3.0`, runs only the `dataplane.http.pull` package, and disables signaling
 authorization.
 
-## Deviations from the stand-in backend
+## Data path scope
 
-This example does not use the [stand-in backend](../../docs/stand-in-backend.md). It references an externally
-maintained application with its own endpoint and data:
+The data path is the externally maintained file sharing app with its own endpoint and data:
 
 - It implements pull only, on the provider side. The consumer side is Siglet's token cache plus an application that
   is not part of the pinned sources.
-- The pull endpoint is `/api/dataplane/files`, not the stand-in's static path, and returns the stored file, not the
-  stand-in response body.
+- The pull endpoint is `/api/dataplane/files` and returns the stored file that the token's claims select.
 - Access is protected by Siglet-issued bearer tokens.
 
 ## Limitations and observations
