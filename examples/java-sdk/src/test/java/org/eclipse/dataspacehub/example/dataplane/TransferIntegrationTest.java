@@ -141,7 +141,7 @@ class TransferIntegrationTest {
         if (address != null) {
             message.put("dataAddress", address);
         }
-        var response = fixture.post(id + "/started", message, null);
+        var response = fixture.post(id + "/started", message, fixture.controlPlaneToken());
         assertEquals(200, response.statusCode(), response.body());
         assertEquals("STARTED", fixture.plane.getById(id).orElseThrow().getState().name());
     }

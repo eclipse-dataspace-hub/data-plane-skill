@@ -11,6 +11,15 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.eclipse.dataspacehub.example.dataplane.config.HttpsRequirement.TRANSFER_REQUIRE_HTTPS_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_ADVERTISED_JWKS_URI_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_CLIENT_ID_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_CLIENT_SECRET_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_ISSUER_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_JWKS_URI_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_TOKEN_ENDPOINT_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.TlsConfiguration.TLS_KEYSTORE_PASSWORD_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.TlsConfiguration.TLS_KEYSTORE_PATH_KEY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,19 +39,20 @@ class ConfigurationTest {
 
     @Nested
     class OAuth {
-        private static final String TOKEN_ENDPOINT = "dataplane.oauth2.token.endpoint";
         private final Map<String, String> values = new HashMap<>(Map.of(
-                "dataplane.oauth2.jwks.uri", "https://identity.example.test/jwks",
-                TOKEN_ENDPOINT, "https://identity.example.test/token",
-                "dataplane.oauth2.client.id", "synthetic-client",
-                "dataplane.oauth2.client.secret", "synthetic-secret",
-                "dataplane.oauth2.advertised.jwks.uri", "https://dataplane.example.test/jwks"));
+                OAUTH2_JWKS_URI_KEY, "https://identity.example.test/jwks",
+                OAUTH2_TOKEN_ENDPOINT_KEY, "https://identity.example.test/token",
+                OAUTH2_CLIENT_ID_KEY, "synthetic-client",
+                OAUTH2_CLIENT_SECRET_KEY, "synthetic-secret",
+                OAUTH2_ADVERTISED_JWKS_URI_KEY, "https://dataplane.example.test/jwks",
+                OAUTH2_ISSUER_KEY, "https://identity.example.test"));
 
         @Test
         void from_completeConfiguration_shouldBuildAdvertisedProfile() {
             var oauth = OAuthConfiguration.from(config(values));
 
             assertEquals("https://identity.example.test/jwks", oauth.jwksUri());
+            assertEquals("https://identity.example.test", oauth.issuer());
             var profile = oauth.authorizationProfile();
             assertEquals("oauth2_client_credentials", profile.getType());
             assertEquals("https://identity.example.test/token", profile.stringAttribute("tokenEndpoint"));
@@ -52,8 +62,8 @@ class ConfigurationTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"dataplane.oauth2.jwks.uri", TOKEN_ENDPOINT, "dataplane.oauth2.client.id",
-                "dataplane.oauth2.client.secret", "dataplane.oauth2.advertised.jwks.uri"})
+        @ValueSource(strings = {OAUTH2_JWKS_URI_KEY, OAUTH2_TOKEN_ENDPOINT_KEY, OAUTH2_CLIENT_ID_KEY,
+                OAUTH2_CLIENT_SECRET_KEY, OAUTH2_ADVERTISED_JWKS_URI_KEY, OAUTH2_ISSUER_KEY})
         void from_missingValue_shouldFailNamingKey(String key) {
             values.remove(key);
             assertFailureNaming(key);
@@ -61,22 +71,22 @@ class ConfigurationTest {
 
         @Test
         void from_blankValue_shouldFailNamingKey() {
-            values.put("dataplane.oauth2.client.secret", " ");
-            assertFailureNaming("dataplane.oauth2.client.secret");
+            values.put(OAUTH2_CLIENT_SECRET_KEY, " ");
+            assertFailureNaming(OAUTH2_CLIENT_SECRET_KEY);
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"not a URI", "ftp://identity.example.test/token", "http://identity.example.test/token",
                 "https://user@identity.example.test/token", "https://identity.example.test/token#fragment"})
         void from_invalidEndpoint_shouldFailNamingKey(String endpoint) {
-            values.put(TOKEN_ENDPOINT, endpoint);
-            assertFailureNaming(TOKEN_ENDPOINT);
+            values.put(OAUTH2_TOKEN_ENDPOINT_KEY, endpoint);
+            assertFailureNaming(OAUTH2_TOKEN_ENDPOINT_KEY);
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"https://identity.example.test:8443/oauth", "http://localhost:8080/oauth"})
         void from_httpsOrLoopbackHttpEndpoint_shouldBeAccepted(String endpoint) {
-            values.put(TOKEN_ENDPOINT, endpoint);
+            values.put(OAUTH2_TOKEN_ENDPOINT_KEY, endpoint);
             assertEquals(endpoint, OAuthConfiguration.from(config(values)).authorizationProfile()
                     .stringAttribute("tokenEndpoint"));
         }
@@ -101,23 +111,23 @@ class ConfigurationTest {
         void from_missingKeystorePassword_shouldFail() throws Exception {
             var keystore = Files.createFile(tempDir.resolve("dataplane.p12"));
             var failure = assertThrows(IllegalArgumentException.class, () -> TlsConfiguration.from(config(Map.of(
-                    TlsConfiguration.KEYSTORE_PATH, keystore.toString()))));
-            assertTrue(failure.getMessage().contains(TlsConfiguration.KEYSTORE_PASSWORD));
+                    TLS_KEYSTORE_PATH_KEY, keystore.toString()))));
+            assertTrue(failure.getMessage().contains(TLS_KEYSTORE_PASSWORD_KEY));
         }
 
         @Test
         void from_unreadableKeystore_shouldFail() {
             var failure = assertThrows(IllegalArgumentException.class, () -> TlsConfiguration.from(config(Map.of(
-                    TlsConfiguration.KEYSTORE_PATH, tempDir.resolve("missing.p12").toString(),
-                    TlsConfiguration.KEYSTORE_PASSWORD, "synthetic-password"))));
-            assertTrue(failure.getMessage().contains(TlsConfiguration.KEYSTORE_PATH));
+                    TLS_KEYSTORE_PATH_KEY, tempDir.resolve("missing.p12").toString(),
+                    TLS_KEYSTORE_PASSWORD_KEY, "synthetic-password"))));
+            assertTrue(failure.getMessage().contains(TLS_KEYSTORE_PATH_KEY));
         }
 
         @Test
         void toString_configuredKeystore_shouldNotExposePassword() throws Exception {
             var keystore = Files.createFile(tempDir.resolve("dataplane.p12"));
-            var tls = TlsConfiguration.from(config(Map.of(TlsConfiguration.KEYSTORE_PATH, keystore.toString(),
-                    TlsConfiguration.KEYSTORE_PASSWORD, "synthetic-password"))).orElseThrow();
+            var tls = TlsConfiguration.from(config(Map.of(TLS_KEYSTORE_PATH_KEY, keystore.toString(),
+                    TLS_KEYSTORE_PASSWORD_KEY, "synthetic-password"))).orElseThrow();
             assertEquals("PKCS12", tls.keystoreType());
             assertFalse(tls.toString().contains("synthetic-password"));
         }
@@ -132,17 +142,17 @@ class ConfigurationTest {
 
         @Test
         void from_enabled_shouldRequireHttpsTransferUrl() {
-            var values = Map.of(HttpsRequirement.REQUIRE_HTTPS, "true");
+            var values = Map.of(TRANSFER_REQUIRE_HTTPS_KEY, "true");
             assertTrue(HttpsRequirement.from(config(values), "https://dataplane.example/api"));
             var failure = assertThrows(IllegalArgumentException.class,
                     () -> HttpsRequirement.from(config(values), "http://dataplane.example/api"));
-            assertTrue(failure.getMessage().contains(HttpsRequirement.REQUIRE_HTTPS));
+            assertTrue(failure.getMessage().contains(TRANSFER_REQUIRE_HTTPS_KEY));
         }
 
         @Test
         void from_nonBooleanValue_shouldFail() {
             assertThrows(IllegalArgumentException.class, () -> HttpsRequirement.from(
-                    config(Map.of(HttpsRequirement.REQUIRE_HTTPS, "yes")), "https://dataplane.example/api"));
+                    config(Map.of(TRANSFER_REQUIRE_HTTPS_KEY, "yes")), "https://dataplane.example/api"));
         }
     }
 }

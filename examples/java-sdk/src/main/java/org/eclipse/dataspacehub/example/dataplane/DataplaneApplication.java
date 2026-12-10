@@ -26,17 +26,17 @@ import static java.lang.String.format;
 
 public class DataplaneApplication {
 
-    private static final String CONFIG_KEY_ID = "dataplane.id";
-    private static final String CONFIG_KEY_PORT = "dataplane.api.port";
-    private static final String CONFIG_KEY_PATH = "dataplane.api.path";
+    private static final String ID_KEY = "dataplane.id";
+    private static final String API_PORT_KEY = "dataplane.api.port";
+    private static final String API_PATH_KEY = "dataplane.api.path";
 
     //so <host>:<port>/<path> can be overridden for e.g. ingress scenarios
-    private static final String CONFIG_KEY_URL = "dataplane.url";
+    private static final String URL_KEY = "dataplane.url";
 
     // Advertised base URL of the stand-in transfer endpoints; served by the same server, defaults to dataplane.url
-    private static final String CONFIG_KEY_TRANSFER_URL = "dataplane.transfer.url";
+    private static final String TRANSFER_URL_KEY = "dataplane.transfer.url";
 
-    private static final String CONFIG_KEY_CP_URL = "dataplane.controlplane.url";
+    private static final String CONTROLPLANE_URL_KEY = "dataplane.controlplane.url";
 
     private static final int DEFAULT_PORT = 8888;
     private static final String DEFAULT_PATH = "/api";
@@ -48,17 +48,17 @@ public class DataplaneApplication {
         var oauth = OAuthConfiguration.from(configProvider);
         var tls = TlsConfiguration.from(configProvider).orElse(null);
 
-        var id = configProvider.getOrDefault(CONFIG_KEY_ID, "workshop-test-dataplane");
-        var port = configProvider.getOrDefault(CONFIG_KEY_PORT, String.valueOf(DEFAULT_PORT));
-        var path = configProvider.getOrDefault(CONFIG_KEY_PATH, DEFAULT_PATH);
+        var id = configProvider.getOrDefault(ID_KEY, "workshop-test-dataplane");
+        var port = configProvider.getOrDefault(API_PORT_KEY, String.valueOf(DEFAULT_PORT));
+        var path = configProvider.getOrDefault(API_PATH_KEY, DEFAULT_PATH);
         var scheme = tls != null ? "https" : "http";
-        var url = configProvider.getOrDefault(CONFIG_KEY_URL, scheme + "://localhost:" + port + path)
+        var url = configProvider.getOrDefault(URL_KEY, scheme + "://localhost:" + port + path)
                 .replaceAll("/+$", "");
         if (!"https".equalsIgnoreCase(URI.create(url).getScheme())) {
             System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING,
                     "Signaling URL does not use HTTPS as required by DPS RC4; HTTP is development-only");
         }
-        var transferUrl = configProvider.getOrDefault(CONFIG_KEY_TRANSFER_URL, url).replaceAll("/+$", "");
+        var transferUrl = configProvider.getOrDefault(TRANSFER_URL_KEY, url).replaceAll("/+$", "");
         // Plain HTTP is used for local development; the HTTP Transfer Profile requires HTTPS transfer endpoints.
         if (!"https".equalsIgnoreCase(URI.create(transferUrl).getScheme())) {
             System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING,
@@ -68,7 +68,7 @@ public class DataplaneApplication {
         if (!requireHttps) {
             System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.WARNING,
                     "Received data addresses are not required to use HTTPS; set "
-                            + HttpsRequirement.REQUIRE_HTTPS + "=true outside local development");
+                            + HttpsRequirement.TRANSFER_REQUIRE_HTTPS_KEY + "=true outside local development");
         }
 
         var backend = new BackendService(transferUrl);
@@ -83,7 +83,8 @@ public class DataplaneApplication {
             var builder = Dataplane.newInstance()
                     .id(id)
                     .endpoint(URI.create(format("%s/v1/dataflows", url)))
-                    .registerAuthorization(new Oauth2ClientCredentialsAuthorization(oauth.jwksUri()))
+                    // Incoming tokens must name this data plane as audience (aud identifies the receiving plane).
+                    .registerAuthorization(new Oauth2ClientCredentialsAuthorization(oauth.jwksUri(), oauth.issuer(), id))
                     .authorizationProfile(oauth.authorizationProfile())
                     .onPrepare(new OnPrepareAction(backend, states))
                     .onStart(new OnStartAction(backend, states, requireHttps))
@@ -126,7 +127,7 @@ public class DataplaneApplication {
     }
 
     private static void doControlPlaneRegistration(ConfigProvider configProvider) {
-        var controlPlaneUrl = configProvider.get(CONFIG_KEY_CP_URL);
+        var controlPlaneUrl = configProvider.get(CONTROLPLANE_URL_KEY);
         if (controlPlaneUrl == null) {
             System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.INFO, "No control plane URL specified, will not perform registration. You may still manually register this data plane instance with a control plane.");
             return;

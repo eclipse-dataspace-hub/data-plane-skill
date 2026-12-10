@@ -31,12 +31,13 @@ curl -sSf -o /dev/null -X PUT http://sut:8888/api/v1/controlplanes/ \
         }
     }'
 
-# The token's sub (= client_id) must equal the registered controlplaneId.
+# The token's sub (= client_id) must equal the registered controlplaneId. The mock server sets aud to the requested
+# scope, which must be the data plane ID, and iss to the issuer URL as requested (http://sut:8080/default).
 token=$(curl -sSf -X POST http://sut:8080/default/token \
     --data-urlencode grant_type=client_credentials \
     --data-urlencode client_id=tck-control-plane \
     --data-urlencode client_secret=synthetic \
-    --data-urlencode scope=dps \
+    --data-urlencode scope=workshop-test-dataplane \
     | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')
 [ -n "$token" ] || { echo "The OAuth server returned no access token" >&2; exit 1; }
 

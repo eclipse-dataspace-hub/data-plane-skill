@@ -11,7 +11,7 @@ import java.net.URI;
 /**
  * Failures caused by invalid signaling input.
  *
- * <p>SDK 1.2.1's {@code ExceptionMapper} returns any JAX-RS {@code WebApplicationException} unchanged but maps every
+ * <p>SDK 1.3.0's {@code ExceptionMapper} returns any JAX-RS {@code WebApplicationException} unchanged but maps every
  * other action failure to HTTP 500, and the mapper cannot be replaced or extended. Actions therefore use the JAX-RS
  * {@link BadRequestException} to signal HTTP 400 and a {@link ClientErrorException} with status 409 for requests that
  * conflict with a stored flow; other failures (e.g. an unavailable backend) remain HTTP 500.

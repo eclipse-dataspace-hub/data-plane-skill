@@ -13,14 +13,14 @@ import static java.util.Collections.emptyMap;
 
 public class PropertiesReader {
 
-    public static final String CONFIG_PROPERTIES_FILE = "workshop.dataplane.config";
+    public static final String CONFIG_FILE_KEY = "workshop.dataplane.config";
 
     private final System.Logger logger = System.getLogger(getClass().getName());
 
     public Map<String, String> readConfigProperties() {
-        var fileLocation = System.getProperty(CONFIG_PROPERTIES_FILE);
+        var fileLocation = System.getProperty(CONFIG_FILE_KEY);
         if (fileLocation == null || fileLocation.isBlank()) {
-            var envValue = CONFIG_PROPERTIES_FILE.toUpperCase().replace(".", "_");
+            var envValue = CONFIG_FILE_KEY.toUpperCase().replace(".", "_");
             fileLocation = System.getenv(envValue);
         }
 

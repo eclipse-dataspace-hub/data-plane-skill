@@ -45,7 +45,8 @@ class SignalingStatusIntegrationTest {
             var id = "pull-invalid-address";
             fixture.accept("prepare", id, PULL, null);
             var invalid = new DataAddress(IDSA_HTTP, "https://provider.example/data", List.of());
-            var response = fixture.post(id + "/started", Map.of("messageId", "started", "dataAddress", invalid), null);
+            var response = fixture.post(id + "/started", Map.of("messageId", "started", "dataAddress", invalid),
+                    fixture.controlPlaneToken());
             assertEquals(400, response.statusCode(), response.body());
             assertEquals("PREPARED", fixture.plane.getById(id).orElseThrow().getState().name());
             fixture.assertNoFurtherActivity();

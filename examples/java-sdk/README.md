@@ -1,7 +1,7 @@
 # Java SDK example
 
 The instructional example in `examples/java-sdk` uses Java 21+ and the pinned Eclipse
-Dataplane SDK **1.2.1**. It transfers only the fixed JSON body of its
+Dataplane SDK **1.3.0**. It transfers only the fixed JSON body of its
 [stand-in backend](#stand-in-backend); dataset IDs do not select real data. It is a synthetic development fixture,
 not a production data plane or control plane, and does **not** claim DPS conformance.
 
@@ -130,7 +130,7 @@ as failed, which leads to an `errored` callback. `OnTerminateAction` cancels the
 
 Invalid input is rejected with **HTTP 400**: an unsupported or missing profile, a pull `/start`
 carrying a DataAddress (DPS-API-009), a missing, foreign-typed or malformed push address on `/start`,
-and an invalid pull address on `/started`. SDK 1.2.1 maps every action failure to HTTP 500 except
+and an invalid pull address on `/started`. SDK 1.3.0 maps every action failure to HTTP 500 except
 JAX-RS `WebApplicationException`s, which it returns unchanged, and its exception mapper cannot be
 replaced. The actions therefore return `jakarta.ws.rs.BadRequestException` (see `InvalidRequest`);
 other failures, such as a closed backend, remain HTTP 500. No prepared/started
@@ -187,11 +187,11 @@ and record the versions actually used with the test and TCK results.
 | Signaling specification | `v1.0-RC4` | [Shared baseline](../../AGENTS.md#shared-baseline) |
 | Authorization profile | `oauth2_client_credentials`, profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` | Chosen per implementation; profiles are optional |
 | TCK | `v1.3.3`; image `eclipsedataspacetck/dps-tck-runtime:1.3.3` | [Shared baseline](../../AGENTS.md#shared-baseline) |
-| Java SDK | `1.2.1` | Must be compatible with the signaling specification version |
+| Java SDK | `1.3.0` | Must be compatible with the signaling specification version |
 | JDK | Compilation targets Java 21; tested with Eclipse Temurin 25.0.4.1 | Any JDK 21 or newer should work |
-| Gradle | Wrapper `9.5.1` (included) | Use `./gradlew`; no separate Gradle installation is needed |
-| Main dependencies | Jetty `12.1.14`, Jersey `4.0.3`, OkHttp `5.5.1` | See [`build.gradle.kts`](build.gradle.kts) |
-| Test dependencies | JUnit BOM `6.1.3`, Mockito `5.24.0` | See [`build.gradle.kts`](build.gradle.kts) |
+| Gradle | Wrapper `9.9.2` (included) | Use `./gradlew`; no separate Gradle installation is needed |
+| Main dependencies | Jetty `12.1.15`, Jersey `4.0.3`, OkHttp `5.5.1` | See [`build.gradle.kts`](build.gradle.kts) |
+| Test dependencies | JUnit BOM `6.1.3`, Mockito `5.25.0` | See [`build.gradle.kts`](build.gradle.kts) |
 | Docker | Engine `29.10.1`, Compose `v5.8.1` | Only for the TCK run |
 | Development platform | Linux x86_64 (tested); macOS (not tested) | The TCK image is Linux AMD64 only |
 | Runtime dependencies | OAuth token and JWKS endpoints; a registered control plane for callbacks | Mock OAuth server and TCK in the [TCK setup](#running-the-tck) |
@@ -261,9 +261,10 @@ asserts the transfer and its lifecycle.
   without unintended work, conflicts with the stored flow, and the cancellation of backend jobs on terminate.
 - `ConfigurationTest` is a unit test of the fail-fast OAuth, TLS and HTTPS-address configuration.
 - `OAuthIntegrationTest` exercises real SDK controllers with generated signed JWTs and
-  covers the OAuth configuration advertised at registration, inbound token validation and the outbound **peer** client
-  credentials for callbacks. Missing, unsigned, invalid-signature, subject-less, expired and
-  unknown-CP tokens are rejected on prepare. Known SDK limitations are documented in the
+  covers the OAuth configuration advertised at registration, inbound token validation, flow ownership and the
+  outbound **peer** client credentials for callbacks. Missing, unsigned, invalid-signature, subject-less, expired,
+  unknown-CP, issuer-less, wrong-issuer, audience-less and wrong-audience tokens are rejected on prepare. On the
+  routes of an existing flow, a missing token is rejected with 401 and another control plane's token with 403. Known SDK limitations are documented in the
   [requirements ledger](docs/requirements-ledger.md), not asserted by tests.
 - `SignalingStatusIntegrationTest` checks HTTP status codes through the real SDK controllers:
   400 for invalid input without persisting or changing flows, 409 for prepare or start of an existing flow and for
@@ -312,9 +313,11 @@ underscores. Arbitrary `-Ddataplane.*` JVM properties are not read.
 | `DATAPLANE_OAUTH2_CLIENT_ID` | Required advertised client ID |
 | `DATAPLANE_OAUTH2_CLIENT_SECRET` | Required advertised client secret; supply externally |
 | `DATAPLANE_OAUTH2_ADVERTISED_JWKS_URI` | Required advertised keys for tokens issued by the data-plane party |
+| `DATAPLANE_OAUTH2_ISSUER` | Required expected `iss` of incoming control-plane JWTs |
 
 There are no default credentials or mock fallback. Incoming token `sub` must match the
-registered `controlplaneId`; callback token `sub` must match the data-plane ID.
+registered `controlplaneId`, `iss` must equal `DATAPLANE_OAUTH2_ISSUER` and `aud` must contain `DATAPLANE_ID`;
+callback token `sub` must match the data-plane ID.
 Local advertised credentials and registered peer callback credentials are distinct.
 Read the two subsections below before starting services.
 
@@ -345,7 +348,7 @@ itself is not HTTPS. The TCK setup keeps both settings at their defaults, becaus
 ### Required OAuth configuration
 
 OAuth is always enabled. **There is no mock fallback or default credential.** Set all
-five values before launching; missing/blank values fail before backend/server startup
+six values before launching; missing/blank values fail before backend/server startup
 with a message naming the required property/environment variable.
 
 | Property | Environment variable | Purpose |
@@ -355,6 +358,7 @@ with a message naming the required property/environment variable.
 | `dataplane.oauth2.client.id` | `DATAPLANE_OAUTH2_CLIENT_ID` | Client ID advertised in that local profile. |
 | `dataplane.oauth2.client.secret` | `DATAPLANE_OAUTH2_CLIENT_SECRET` | Client secret advertised in that local profile; supply externally, never commit or log it. |
 | `dataplane.oauth2.advertised.jwks.uri` | `DATAPLANE_OAUTH2_ADVERTISED_JWKS_URI` | Public keys for tokens issued by the **data-plane party**, advertised as profile `jwksUri`. |
+| `dataplane.oauth2.issuer` | `DATAPLANE_OAUTH2_ISSUER` | Expected `iss` of **incoming control-plane JWTs**, passed to the SDK constructor. The expected `aud` is the data plane's own ID (`DATAPLANE_ID`), because the profile defines `aud` as the identifier of the receiving plane. |
 
 The pinned profile makes `jwksUri` optional, but this demo deliberately requires
 explicit inbound and advertised JWKS configuration. They can be identical only if
@@ -371,7 +375,7 @@ endpoints, client registrations, keys and identity mappings from your chosen pro
 SDK `registerOn` sends it as `authorization` to
 `<DATAPLANE_CONTROLPLANE_URL>/dataplanes`. This does **not** register the control plane
 locally, or supply credentials for callbacks. That registration PUT has no OAuth
-header in SDK 1.2.1. Protect bootstrap networking and the credential-bearing payload.
+header in SDK 1.3.0. Protect bootstrap networking and the credential-bearing payload.
 
 Register the **peer control plane** separately with `PUT <dataplane.url>/v1/controlplanes/`.
 Its JSON must contain `controlplaneId`, `endpoint` (callback signaling base URL), and
@@ -396,14 +400,16 @@ TOKEN=$(curl -sS -X POST "$DATAPLANE_OAUTH2_TOKEN_ENDPOINT" \
 ```
 
 Send `Authorization: Bearer $TOKEN` on signaling calls, especially `POST <dataplane.url>/v1/dataflows/prepare`
-and `/start`. SDK responses for a missing/invalid header on those two routes are
-HTTP **401**, not a mocked caller. The token must be a signed JWT, not an opaque
+and `/start`. SDK responses for a missing/invalid header on any signaling route are
+HTTP **401**, not a mocked caller. A valid token of another registered control plane gets HTTP **403** on the
+routes of an existing flow it did not create (status, started, completed, suspend, resume, terminate). The token must be a signed JWT, not an opaque
 token. Configure its **`sub` to equal the registered `controlplaneId` exactly**;
 an OAuth client ID or provider service-account UUID is not automatically that ID.
 The fixture uses `controlplane`. For data-plane callbacks, `sub` must instead equal
 `dataplaneId` (`DATAPLANE_ID`). The pinned profile requires `iss`, `sub`, `aud`
-(target plane ID), `iat`, `exp`, and SHOULD include `jti`. Map both calling
-identities at the provider; the SDK sends no audience/scope parameter or claim rewrite.
+(target plane ID), `iat`, `exp`, and SHOULD include `jti`. Incoming tokens need `iss` equal to
+`DATAPLANE_OAUTH2_ISSUER` and an `aud` containing `DATAPLANE_ID`. Map both calling identities at the provider;
+for callback tokens the SDK sends no audience/scope parameter or claim rewrite.
 
 ### Development OAuth setup
 
@@ -415,16 +421,19 @@ signed JWTs for any client, with `sub` equal to the requested `client_id`, and a
   values only.
 - [`tck/setup.sh`](tck/setup.sh) is the provisioning sequence: wait for the OAuth server and the data plane, register
   the peer control plane with `PUT <dataplane.url>/v1/controlplanes/`, and obtain a token whose `sub` equals the
-  registered `controlplaneId` (`tck-control-plane`).
+  registered `controlplaneId` (`tck-control-plane`) and whose `aud` is the data plane ID. The mock server sets `aud`
+  to the requested `scope` and `iss` to the URL the token is requested from, `http://sut:8080/default`, which is
+  configured as `DATAPLANE_OAUTH2_ISSUER`.
 
 To use this environment manually, keep it after a run with `KEEP_TCK_ENV=1 ./tck/run-tck.sh`. The data plane and
 the OAuth server then stay reachable on `127.0.0.1:8888` and `127.0.0.1:8090`. Callbacks still go to the stopped
-TCK container. For example:
+TCK container. Request the token as from `http://sut:8080`, so that its `iss` matches the configured issuer.
+For example:
 
 ```bash
-TOKEN=$(curl -sS -X POST http://127.0.0.1:8090/default/token \
+TOKEN=$(curl -sS -X POST --connect-to sut:8080:127.0.0.1:8090 http://sut:8080/default/token \
   --data-urlencode grant_type=client_credentials --data-urlencode client_id=tck-control-plane \
-  --data-urlencode client_secret=synthetic --data-urlencode scope=dps | jq -r .access_token)
+  --data-urlencode client_secret=synthetic --data-urlencode scope=workshop-test-dataplane | jq -r .access_token)
 curl -sS -X POST http://127.0.0.1:8888/api/v1/dataflows/prepare \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"messageId":"m-1","participantId":"provider","counterPartyId":"consumer","dataspaceContext":"local",
@@ -547,7 +556,8 @@ reach the OAuth server as `sut:8080`.
 3. Obtains the token the TCK sends. The TCK does not fetch tokens; it sends the configured `Authorization` value
    unchanged on every signaling request. The SUT verifies the token against its JWKS and uses `sub` as the caller
    ID, so `sub` must equal the registered `controlplaneId`. Requesting the token as client `tck-control-plane`
-   achieves that. The token is valid for one hour; a suite run takes about 30 seconds.
+   achieves that. The SUT also requires `aud` to contain its ID and `iss` to equal `DATAPLANE_OAUTH2_ISSUER`:
+   requesting scope `workshop-test-dataplane` from `http://sut:8080` sets both. The token is valid for one hour; a suite run takes about 30 seconds.
 4. Writes `/etc/tck/config.properties` to the `tck-config` volume, which the TCK mounts read-only.
 
 | Property | Value | Source |
@@ -584,7 +594,7 @@ untested.
 | --- | --- |
 | `service "setup" didn't complete successfully` | See `build/reports/tck/setup.log` and `sut.log`: the SUT or OAuth server did not start, or the registration failed. |
 | `Bind for 127.0.0.1:8888 failed: port is already allocated` | A local SUT is running. Stop it, or set `SUT_HOST_PORT`/`OAUTH_HOST_PORT`. |
-| Every scenario fails with HTTP 401 or 403 | The token's `sub` differs from the registered `controlplaneId`. |
+| Every scenario fails with HTTP 401 or 403 | The token's `sub` differs from the registered `controlplaneId`, or its `iss` or `aud` differs from `DATAPLANE_OAUTH2_ISSUER` or `DATAPLANE_ID`. |
 | Callback-related scenarios time out | The registered `endpoint` is not `http://tck:8083`, or the SUT cannot obtain callback tokens (see `sut.log`). |
 
 #### Running against a SUT outside Compose
@@ -606,7 +616,7 @@ docker run -d --rm --name tck-verify-oauth -p 127.0.0.1:8090:8080 ghcr.io/navikt
 until curl -sf -o /dev/null http://localhost:8090/default/jwks; do sleep 1; done   # wait until ready
 ```
 
-**Step 2: Start the SUT (terminal 1).** The five OAuth variables are mandatory (see
+**Step 2: Start the SUT (terminal 1).** The six OAuth variables are mandatory (see
 [Required OAuth configuration](#required-oauth-configuration)); loopback HTTP is accepted with a warning.
 `DATAPLANE_TRANSFER_URL` makes the advertised transfer addresses reachable from the TCK container.
 
@@ -619,6 +629,7 @@ export DATAPLANE_OAUTH2_TOKEN_ENDPOINT=http://localhost:8090/default/token
 export DATAPLANE_OAUTH2_CLIENT_ID=workshop-test-dataplane
 export DATAPLANE_OAUTH2_CLIENT_SECRET=synthetic-local-secret
 export DATAPLANE_OAUTH2_ADVERTISED_JWKS_URI=http://localhost:8090/default/jwks
+export DATAPLANE_OAUTH2_ISSUER=http://localhost:8090/default
 java -jar build/libs/Example-Java-SDK-Dataplane-all.jar
 ```
 
@@ -643,7 +654,7 @@ TOKEN=$(curl -sS -X POST http://localhost:8090/default/token \
   --data-urlencode grant_type=client_credentials \
   --data-urlencode client_id=tck-control-plane \
   --data-urlencode client_secret=synthetic \
-  --data-urlencode scope=dps | jq -r .access_token)
+  --data-urlencode scope=workshop-test-dataplane | jq -r .access_token)
 ```
 
 **Step 4: Run the TCK and evaluate the result.** The environment variables match those of the shared compose file
@@ -681,23 +692,23 @@ This output is not redacted; review it before sharing.
 | --- | --- |
 | Connection refused or timeouts to `172.17.0.1:8888` | Different bridge address, or a host firewall blocks the Docker bridge. Check the probe in step 3. |
 | `docker run` fails because port 8083 is in use | Choose another host port, and use it in the `-p` mapping, `DATASPACETCK_CALLBACK_ADDRESS` and the registered `endpoint`. |
-| Every scenario fails with HTTP 401 or 403 | Token expired, or the SUT was restarted without registering again. |
+| Every scenario fails with HTTP 401 or 403 | Token expired, the SUT was restarted without registering again, or the token was not requested from `localhost:8090` (its `iss` then differs from `DATAPLANE_OAUTH2_ISSUER`). |
 
 #### Recorded TCK result
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-12-09 |
+| Date | 2026-12-10 |
 | Platform | Linux x86_64, Docker with Compose |
-| Versions | Java SDK `v1.2.1`, TCK image `eclipsedataspacetck/dps-tck-runtime:1.3.3`, `ghcr.io/navikt/mock-oauth2-server:7.0.2` |
+| Versions | Java SDK `v1.3.0`, TCK image `eclipsedataspacetck/dps-tck-runtime:1.3.3`, `ghcr.io/navikt/mock-oauth2-server:7.0.2` |
 | Execution | `./tck/run-tck.sh`; equally with [a SUT outside Compose](#running-against-a-sut-outside-compose) |
 | Non-default TCK parameters | `DP_<scenario>_PROFILE` for the base `DP_P_PULL`, `DP_C_PULL`, `DP_P_PUSH` and `DP_C_PUSH` scenarios, set to the HTTP profile URIs `https://w3id.org/dspace-sig/profile/http-pull` and `…/http-push` in [`setup.sh`](tck/setup.sh). The defaults `http-pull` and `http-push` are not the profile URIs the example advertises, and it rejects unadvertised profiles (DPS-MSG-010). |
 | Result | **8 of 28** passed |
 
-The run followed changes that reject requests conflicting with the stored flow with HTTP 409, omit null fields and
-empty `endpointProperties` from responses, and accept only the advertised profile URIs; the result is unchanged from
-the previous run on 2026-11-30, except for the failure message of `DP_P_HTTP_PULL`. Failures are documented gaps, not filtered out. Causes marked *inferred*
-come from reading the code, because SDK 1.2.1 returns failed actions as an HTML error response without logging the
+The run followed the update from SDK 1.2.1 to 1.3.0, which validates the `iss` and `aud` claims of incoming tokens
+and checks that a flow belongs to the requesting control plane; the TCK's token was obtained with the matching
+`iss` and `aud`. The result is unchanged from the previous run on 2026-12-09. Failures are documented gaps, not filtered out. Causes marked *inferred*
+come from reading the code, because SDK 1.3.0 returns failed actions as an HTML error response without logging the
 cause. Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-results).
 
 | Scenarios | Result | Classification | Cause |
@@ -810,17 +821,17 @@ below before interpreting any result.
 
 ### Accepted SDK authorization limitations
 
-SDK 1.2.1 verifies signatures against its constructor JWKS and requires `sub`;
-Nimbus's default temporal checks reject expired tokens with its default clock skew.
-It does **not** enforce all pinned-profile claims: no explicit expected issuer,
-audience or required `iat`/`exp` checks, replay protection, or strict Bearer-prefix
-validation. This incomplete enforcement is accepted for now, not conformance.
+SDK 1.3.0 verifies signatures against its constructor JWKS, requires `sub`, requires `iss` to equal the configured
+issuer and `aud` to contain the data plane ID; Nimbus's default temporal checks reject expired tokens with its
+default clock skew. It does **not** enforce all pinned-profile claims: `iat` and `exp` are not required, and there
+is no replay protection or strict Bearer-prefix validation. A single expected issuer and JWKS apply to all
+registered control planes. This incomplete enforcement is accepted for now, not conformance.
 No application claim validator or authorization framework has been added.
 
-The unmodified SDK controller authenticates **prepare/start only**. Status,
-started/completed, suspend/resume/terminate and control-plane registration/deletion
-are not authenticated by this integration. Protect them externally; do not expose
-this demo to untrusted callers. SDK token acquisition does not validate HTTP status
+The unmodified SDK controller authenticates every signaling route (prepare, start, status, started, completed,
+suspend, resume, terminate) and answers requests for a flow created by another control plane with HTTP 403.
+Control-plane registration and deletion are not authenticated by this integration. Protect them externally; do not
+expose this demo to untrusted callers. SDK token acquisition does not validate HTTP status
 or `token_type`; a failed token lookup can lead the SDK callback path to send a request
 without Authorization. Peers must reject unauthenticated callbacks. This SDK behavior
 is not patched here, and callback/claim failure coverage is not full conformance evidence.

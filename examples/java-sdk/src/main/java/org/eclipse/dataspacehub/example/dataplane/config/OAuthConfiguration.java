@@ -5,14 +5,22 @@ import org.eclipse.dataplane.domain.registration.AuthorizationProfile;
 import java.net.URI;
 import java.util.Locale;
 
-public record OAuthConfiguration(String jwksUri, AuthorizationProfile authorizationProfile) {
+public record OAuthConfiguration(String jwksUri, String issuer, AuthorizationProfile authorizationProfile) {
+
+    public static final String OAUTH2_JWKS_URI_KEY = "dataplane.oauth2.jwks.uri";
+    public static final String OAUTH2_ISSUER_KEY = "dataplane.oauth2.issuer";
+    public static final String OAUTH2_TOKEN_ENDPOINT_KEY = "dataplane.oauth2.token.endpoint";
+    public static final String OAUTH2_CLIENT_ID_KEY = "dataplane.oauth2.client.id";
+    public static final String OAUTH2_CLIENT_SECRET_KEY = "dataplane.oauth2.client.secret";
+    public static final String OAUTH2_ADVERTISED_JWKS_URI_KEY = "dataplane.oauth2.advertised.jwks.uri";
 
     public static OAuthConfiguration from(ConfigProvider config) {
-        var inboundJwks = endpoint(config, "dataplane.oauth2.jwks.uri");
-        var tokenEndpoint = endpoint(config, "dataplane.oauth2.token.endpoint");
-        var clientId = required(config, "dataplane.oauth2.client.id");
-        var clientSecret = required(config, "dataplane.oauth2.client.secret");
-        var advertisedJwks = endpoint(config, "dataplane.oauth2.advertised.jwks.uri");
+        var inboundJwks = endpoint(config, OAUTH2_JWKS_URI_KEY);
+        var issuer = required(config, OAUTH2_ISSUER_KEY);
+        var tokenEndpoint = endpoint(config, OAUTH2_TOKEN_ENDPOINT_KEY);
+        var clientId = required(config, OAUTH2_CLIENT_ID_KEY);
+        var clientSecret = required(config, OAUTH2_CLIENT_SECRET_KEY);
+        var advertisedJwks = endpoint(config, OAUTH2_ADVERTISED_JWKS_URI_KEY);
 
         // The advertised profile tells control planes how to authenticate towards this data plane;
         // it is not used for outbound callbacks.
@@ -21,7 +29,7 @@ public record OAuthConfiguration(String jwksUri, AuthorizationProfile authorizat
                 .withAttribute("clientId", clientId)
                 .withAttribute("clientSecret", clientSecret)
                 .withAttribute("jwksUri", advertisedJwks);
-        return new OAuthConfiguration(inboundJwks, profile);
+        return new OAuthConfiguration(inboundJwks, issuer, profile);
     }
 
     private static String required(ConfigProvider config, String key) {

@@ -19,6 +19,8 @@ services:
       DATAPLANE_TRANSFER_URL: http://sut:8888/api
       # The OAuth server shares this container's network namespace, so loopback HTTP is accepted.
       DATAPLANE_OAUTH2_JWKS_URI: http://localhost:8080/default/jwks
+      # Expected iss of the TCK's token: the mock server derives it from the URL the setup service requests it from.
+      DATAPLANE_OAUTH2_ISSUER: http://sut:8080/default
       DATAPLANE_OAUTH2_TOKEN_ENDPOINT: http://localhost:8080/default/token
       DATAPLANE_OAUTH2_CLIENT_ID: workshop-test-dataplane
       DATAPLANE_OAUTH2_CLIENT_SECRET: synthetic-local-secret

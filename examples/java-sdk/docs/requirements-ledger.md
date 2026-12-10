@@ -4,7 +4,7 @@ This ledger records SDK support, implementation references, evidence, and status
 the generic [requirements map](../../../docs/requirements-map.md). Requirement IDs, obligations, and sources are
 defined there; this file only tracks how this example addresses them.
 
-Baseline: signaling `v1.0-RC4`, Java SDK `v1.2.1`, TCK `v1.3.3`, profiles commit
+Baseline: signaling `v1.0-RC4`, Java SDK `v1.3.0`, TCK `v1.3.3`, profiles commit
 `cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` and the HTTP transfer profile (see the
 [shared baseline](../../../AGENTS.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
 Every requirement of the map has an entry below, with SDK support checked against the pinned SDK source. TCK
@@ -64,8 +64,8 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-MSG-009](#dps-msg-009) | Implemented but unverified | Dataset not used to select data |
 | [DPS-MSG-010](#dps-msg-010) | Verified against the pinned baseline | – |
 | [DPS-MSG-011](#dps-msg-011) | Implemented but unverified | Claims not retained by the SDK |
-| [DPS-MSG-012](#dps-msg-012) | Implemented but unverified | No test; start drops labels |
-| [DPS-MSG-013](#dps-msg-013) | Implemented but unverified | No test; start drops metadata |
+| [DPS-MSG-012](#dps-msg-012) | Implemented but unverified | No test |
+| [DPS-MSG-013](#dps-msg-013) | Implemented but unverified | No test |
 | [DPS-MSG-014](#dps-msg-014) | Verified against the pinned baseline | – |
 | [DPS-MSG-015](#dps-msg-015) | Partially verified | Unreached states; SDK enum mismatch |
 | [DPS-MSG-016](#dps-msg-016) | Verified against the pinned baseline | – |
@@ -124,7 +124,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-CON-001
 
-- **SDK support:** Partial: SDK [DataFlow](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlow.java) provides push/pull classification and DataAddress storage; HTTP work is application-owned.
+- **SDK support:** Partial: SDK [DataFlow](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlow.java) provides push/pull classification and DataAddress storage; HTTP work is application-owned.
 - **Implementation:** `examples/java-sdk`: `OnPrepareAction`, `OnStartAction`, `OnStartedAction`, SDK-independent `BackendService`, `TransferController` (stand-in backend).
 - **Evidence:** `OnPrepareActionTest`, `OnStartActionTest`, `OnStartedActionTest` isolate role-specific work and addresses; `TransferIntegrationTest` checks each role's address and backend work through the SDK controllers. TCK: see [TCK evidence](#tck-evidence-by-requirement).
 
@@ -142,7 +142,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-CON-004
 
-- **SDK support:** Partial: SDK [`Dataplane`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/Dataplane.java) keeps one [`DataFlow`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlow.java) per `dataFlowId` and saves its transitions; whether states reflect the wire protocol is application-owned.
+- **SDK support:** Partial: SDK [`Dataplane`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/Dataplane.java) keeps one [`DataFlow`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlow.java) per `dataFlowId` and saves its transitions; whether states reflect the wire protocol is application-owned.
 - **Implementation:** STARTED is saved when the push job is queued or the pull source is returned; COMPLETED follows backend success through `OutcomeReporter`, and backend failures are reported with `errored`. Terminate reaches the backend: `OnTerminateAction` cancels the flow's job (`BackendService.cancel`), so a job that has not sent its HTTP request is skipped and no result is reported. A request in progress is not aborted, and the static pull source stays reachable.
 - **Evidence:** `TransferIntegrationTest` (`Push.transfer_push_shouldCompleteDataFlow`, `Pull.transfer_pull_shouldCompleteDataFlow`, `Push.transfer_backendFailureDuringPush_shouldReportError`, `Pull.transfer_backendFailureDuringPull_shouldReportError`) checks that results are reported only after the backend's HTTP exchange; `Push.transfer_terminatedBeforeBackendResult_shouldNotReportResult` checks that a terminated flow reports no result; `OnTerminateActionTest.action_startedFlow_shouldCancelBackendTransfer` checks the cancellation. Not covered: aborting a request in progress and revoking pull access, which are not implemented.
 
@@ -178,7 +178,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-STM-006
 
-- **SDK support:** Partial: SDK [Dataplane](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/Dataplane.java) saves STARTED after synchronous actions and notification states after callback HTTP success; application owns event ordering.
+- **SDK support:** Partial: SDK [Dataplane](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/Dataplane.java) saves STARTED after synchronous actions and notification states after callback HTTP success; application owns event ordering.
 - **Implementation:** SDK default in-memory stores only. A short sleep before backend HTTP simulates work, NOT persistence/response ordering. Completion can race STARTED saving and whole lifecycle commands; no coordination is implemented.
 - **Evidence:** Tests check synchronous responses and callback payloads, not lifecycle timing or concurrent state safety. Serialized demo jobs do not serialize whole SDK commands. TCK: see [TCK evidence](#tck-evidence-by-requirement).
 
@@ -220,7 +220,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-STM-013
 
-- **SDK support:** Handled: SDK `Dataplane.prepare` and `start` return the final state, and the SDK [`DataPlaneSignalingApiController`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneSignalingApiController.java) returns HTTP 200, when the action leaves the initial state; no callback is sent.
+- **SDK support:** Handled: SDK `Dataplane.prepare` and `start` return the final state, and the SDK [`DataPlaneSignalingApiController`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneSignalingApiController.java) returns HTTP 200, when the action leaves the initial state; no callback is sent.
 - **Implementation:** `OnPrepareAction`, `OnStartAction`.
 - **Evidence:** `DP_P_PULL` 01-01 and `DP_C_PULL` 01-01 passed. `SinglePlaneFixture.accept` asserts HTTP 200 with PREPARED or STARTED, and `assertNoFurtherActivity` that no callback follows, in `TransferIntegrationTest.Pull.start_pullProvider_shouldAdvertiseSourceWithoutBackendJob` and `TransferIntegrationTest.Push.prepareAndStarted_pushConsumer_shouldAdvertiseSinkWithoutBackendJob`; `TransferIntegrationTest.Push.transfer_push_shouldCompleteDataFlow` covers push start.
 
@@ -280,7 +280,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-MSG-003
 
-- **SDK support:** Partial: SDK messages accept a missing `messageId`; SDK [`DataFlowStatusMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlowStatusMessage.java) generates a random UUID `messageId` for responses and callbacks.
+- **SDK support:** Partial: SDK messages accept a missing `messageId`; SDK [`DataFlowStatusMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlowStatusMessage.java) generates a random UUID `messageId` for responses and callbacks.
 - **Implementation:** No application check: inputs without `messageId` are accepted. Whether to reject them is not specified (Q-05).
 - **Evidence:** `SinglePlaneFixture.accept` asserts a nonblank `messageId` in the prepare and start responses of `TransferIntegrationTest`. Not covered: `messageId` on inputs.
 
@@ -304,7 +304,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-MSG-007
 
-- **SDK support:** Partial: SDK uses `dataFlowId` as the flow ID for storage, responses and callbacks. A missing value fails in the `DataFlow` builder, which the SDK [`ExceptionMapper`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/ExceptionMapper.java) maps to HTTP 500.
+- **SDK support:** Partial: SDK uses `dataFlowId` as the flow ID for storage, responses and callbacks. A missing value fails in the `DataFlow` builder, which the SDK [`ExceptionMapper`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/ExceptionMapper.java) maps to HTTP 500.
 - **Implementation:** No application code.
 - **Evidence:** `SinglePlaneFixture.accept` asserts the response `dataFlowId`; `TransferIntegrationTest` asserts the callback path and body `dataFlowId`. Not covered: a missing `dataFlowId`, which yields HTTP 500 rather than a client error.
 
@@ -328,19 +328,19 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-MSG-011
 
-- **SDK support:** Partial: SDK [`DataFlowPrepareMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlowPrepareMessage.java) and the start message read `claims` as an object, but `DataFlow` does not keep them, so actions cannot use them. A missing value is accepted.
+- **SDK support:** Partial: SDK [`DataFlowPrepareMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlowPrepareMessage.java) and the start message read `claims` as an object, but `DataFlow` does not keep them, so actions cannot use them. A missing value is accepted.
 - **Implementation:** Not used by the actions.
 - **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-MSG-012
 
-- **SDK support:** Partial: SDK `Dataplane.prepare` stores `labels` on the flow; `start` does not.
+- **SDK support:** Handled: SDK `Dataplane.prepare` and `start` store `labels` on the flow.
 - **Implementation:** Not used by the actions.
 - **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-MSG-013
 
-- **SDK support:** Partial: SDK `Dataplane.prepare` stores `metadata` on the flow; `start` does not.
+- **SDK support:** Handled: SDK `Dataplane.prepare` and `start` store `metadata` on the flow.
 - **Implementation:** Not used by the actions; HTTP transfers do not need it (DPS-HTTP-009).
 - **Evidence:** None: tests and TCK send no `metadata`.
 
@@ -370,7 +370,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-MSG-018
 
-- **SDK support:** Handled: SDK `Dataplane.status` returns [`DataFlowStatusResponseMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlowStatusResponseMessage.java) with `dataFlowId` and `state` only; state names as in DPS-MSG-015.
+- **SDK support:** Handled: SDK `Dataplane.status` returns [`DataFlowStatusResponseMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlowStatusResponseMessage.java) with `dataFlowId` and `state` only; state names as in DPS-MSG-015.
 - **Implementation:** No application code.
 - **Evidence:** Every TCK scenario polls the status endpoint (see [TCK evidence](#tck-evidence-by-requirement)), so the passed scenarios exercise it. No local test. Not covered: the states listed in DPS-MSG-015.
 
@@ -382,7 +382,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-API-002
 
-- **SDK support:** Partial: SDK [Jakarta controller](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneSignalingApiController.java) supports 202/PREPARING but omits required Location.
+- **SDK support:** Partial: SDK [Jakarta controller](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneSignalingApiController.java) supports 202/PREPARING but omits required Location.
 - **Implementation:** Not applicable: asynchronous preparation is optional (DPS-STM-011) and not used in this example; optional async demo machinery removed. Directly registered SDK controller remains unmodified; SDK Location gap is not fixed.
 - **Evidence:** No current asynchronous preparation/Location evidence. Synchronous alternative is covered under DPS-API-003. TCK: see [TCK evidence](#tck-evidence-by-requirement).
 
@@ -400,7 +400,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-API-005
 
-- **SDK support:** Partial: SDK [OnStart](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/logic/OnStart.java) supports STARTING and later `notifyStarted`; SDK Jakarta controller returns 202 but omits required Location.
+- **SDK support:** Partial: SDK [OnStart](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/logic/OnStart.java) supports STARTING and later `notifyStarted`; SDK Jakarta controller returns 202 but omits required Location.
 - **Implementation:** Not applicable: asynchronous startup is optional (DPS-STM-011) and not used in this example. Backend queue is execution of an established running transfer, not unfinished setup. SDK/controller unmodified.
 - **Evidence:** No current STARTING/Location evidence; both profiles use synchronous DPS-API-006 instead. TCK: see [TCK evidence](#tck-evidence-by-requirement).
 
@@ -424,7 +424,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-API-009
 
-- **SDK support:** Application-owned: SDK `Dataplane.start` copies any supplied `dataAddress` into the flow and does not reject it; SDK 1.2.1's `ExceptionMapper` returns JAX-RS `WebApplicationException`s unchanged.
+- **SDK support:** Application-owned: SDK `Dataplane.start` copies any supplied `dataAddress` into the flow and does not reject it; SDK 1.3.0's `ExceptionMapper` returns JAX-RS `WebApplicationException`s unchanged.
 - **Implementation:** `OnStartAction` returns `BadRequestException` (HTTP 400) for a pull start carrying a DataAddress; see `InvalidRequest`.
 - **Evidence:** `OnStartActionTest` (supplied addresses rejected, no work); `SignalingStatusIntegrationTest` (HTTP 400, flow not persisted). Not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
@@ -491,7 +491,7 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-API-020
 
 - **SDK support:** Handled: SDK controller exposes `GET /v1/dataflows/{id}/status` and returns DataFlowStatusResponseMessage; unknown flows get HTTP 404 through the SDK `ExceptionMapper`.
-- **Implementation:** No application code. The route is not authenticated (see the OAuth section).
+- **Implementation:** No application code. The SDK authenticates the route and answers HTTP 403 for a flow created by another control plane (see the OAuth section).
 - **Evidence:** Every TCK scenario polls the status endpoint (see [TCK evidence](#tck-evidence-by-requirement)), so the passed scenarios exercise it. Not covered: the response for an unknown flow.
 
 ### DPS-CB-001
@@ -538,37 +538,37 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-CB-008
 
-- **SDK support:** Application-owned: SDK 1.2.1 has no agreement-retrieval client.
+- **SDK support:** Application-owned: SDK 1.3.0 has no agreement-retrieval client.
 - **Implementation:** Not used: agreement retrieval is optional (MAY) and the example does not retrieve agreements.
 - **Evidence:** None needed.
 
 ### DPS-REG-001
 
-- **SDK support:** Partial: SDK `Dataplane.registerControlPlane` stores a new [`ControlPlane`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/controlplane/ControlPlane.java) over the previous one ([`InMemoryControlPlaneStore`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/store/InMemoryControlPlaneStore.java)); `registerOn` always sends the complete registration message.
+- **SDK support:** Partial: SDK `Dataplane.registerControlPlane` stores a new [`ControlPlane`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/controlplane/ControlPlane.java) over the previous one ([`InMemoryControlPlaneStore`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/store/InMemoryControlPlaneStore.java)); `registerOn` always sends the complete registration message.
 - **Implementation:** No application code.
 - **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-REG-002
 
-- **SDK support:** Partial: SDK [`ControlPlaneRegistrationMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/ControlPlaneRegistrationMessage.java) accepts a missing `authorization`; callbacks to such a control plane are sent without an Authorization header. `registerOn` sends the configured profile.
+- **SDK support:** Partial: SDK [`ControlPlaneRegistrationMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/ControlPlaneRegistrationMessage.java) accepts a missing `authorization`; callbacks to such a control plane are sent without an Authorization header. `registerOn` sends the configured profile.
 - **Implementation:** The example always advertises an authorization profile; how a missing one is handled is not decided, because the prose/schema conflict (Q-03) is open.
 - **Evidence:** None.
 
 ### DPS-REG-003
 
-- **SDK support:** Partial: SDK [AuthorizationProfile](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/AuthorizationProfile.java) stores profile fields; `Dataplane.Builder.authorizationProfile` sets the OAuth configuration the data plane advertises at registration. Peer registration: SDK `registerControlPlane` accepts the supported type, but does not require/validate all peer fields; callbacks read peer profile credentials.
+- **SDK support:** Partial: SDK [AuthorizationProfile](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/AuthorizationProfile.java) stores profile fields; `Dataplane.Builder.authorizationProfile` sets the OAuth configuration the data plane advertises at registration. Peer registration: SDK `registerControlPlane` accepts the supported type, but does not require/validate all peer fields; callbacks read peer profile credentials.
 - **Implementation:** Main supplies explicit `oauth2_client_credentials` profile via `OAuthConfiguration`, no production mock or missing-config fallback. Direct SDK registration controller unchanged. Operator must register peer token endpoint/credentials separately; inbound trust is constructor configuration, not dynamically derived from peer `jwksUri`.
 - **Evidence:** `ConfigurationTest.OAuth` checks missing/blank/invalid fields; `registration_oauthConfigured_shouldAdvertiseOwnOAuthConfiguration` asserts `registerOn` PUT contains local profile. Q-03 is not generally resolved. `OAuthIntegrationTest.callback_transferFinished_shouldAuthenticateWithPeerClientCredentials` asserts real token POST, form encoding, peer credentials and the callback Bearer token. `TransferIntegrationTest` verifies callback routing to the registered CP. No complete peer-input validation or callback-failure evidence. Not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-REG-004
 
-- **SDK support:** Partial: SDK [`DataPlaneRegistrationApiController`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneRegistrationApiController.java) serves `PUT /v1/controlplanes` and `DELETE /v1/controlplanes/{id}` without authorization; `registerOn` sends no Authorization header.
+- **SDK support:** Partial: SDK [`DataPlaneRegistrationApiController`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-jakarta-ee/src/main/java/org/eclipse/dataplane/port/DataPlaneRegistrationApiController.java) serves `PUT /v1/controlplanes` and `DELETE /v1/controlplanes/{id}` without authorization; `registerOn` sends no Authorization header.
 - **Implementation:** Registration endpoints are served below `dataplane.api.path`; the optional authorization (MAY) is not used. The README says to protect them externally.
 - **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-REG-005
 
-- **SDK support:** Handled: `Dataplane.Builder.id` sets the `dataplaneId` of SDK [`DataPlaneRegistrationMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/DataPlaneRegistrationMessage.java) (random UUID if unset).
+- **SDK support:** Handled: `Dataplane.Builder.id` sets the `dataplaneId` of SDK [`DataPlaneRegistrationMessage`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/DataPlaneRegistrationMessage.java) (random UUID if unset).
 - **Implementation:** `dataplane.id`, default `workshop-test-dataplane`.
 - **Evidence:** `OAuthIntegrationTest.registration_oauthConfigured_shouldAdvertiseOwnOAuthConfiguration` sends a registration but asserts only `authorization`.
 
@@ -634,7 +634,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-EXT-001
 
-- **SDK support:** Partial: SDK [`DataAddress`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/DataAddress.java) serializes `@type`, `endpointType`, `endpoint` and `endpointProperties`, but endpoint properties with `type` instead of `@type` (DPS-EXT-004).
+- **SDK support:** Partial: SDK [`DataAddress`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/DataAddress.java) serializes `@type`, `endpointType`, `endpoint` and `endpointProperties`, but endpoint properties with `type` instead of `@type` (DPS-EXT-004).
 - **Implementation:** Generated addresses carry `@type`, `endpointType` and `endpoint`, and omit `endpointProperties` (DPS-EXT-003). Received addresses with properties are serialized by the SDK with `type` (DPS-EXT-004). No schema validation.
 - **Evidence:** None; the base TCK scenarios check address presence only.
 
@@ -658,19 +658,19 @@ applicable entry states why the requirement's applicability condition does not h
 
 ### DPS-EXT-005
 
-- **SDK support:** Application-owned: SDK 1.2.1 has no AgreementResponse model.
+- **SDK support:** Application-owned: SDK 1.3.0 has no AgreementResponse model.
 - **Implementation:** Not used: agreement retrieval is optional and not used (DPS-CB-008).
 - **Evidence:** None needed.
 
 ### DPS-EXT-006
 
-- **SDK support:** Application-owned: SDK 1.2.1 has no AgreementResponse model.
+- **SDK support:** Application-owned: SDK 1.3.0 has no AgreementResponse model.
 - **Implementation:** Not used: agreement retrieval is optional and not used (DPS-CB-008).
 - **Evidence:** None needed.
 
 ### DPS-EXT-007
 
-- **SDK support:** Application-owned: SDK 1.2.1 has no AgreementResponse model.
+- **SDK support:** Application-owned: SDK 1.3.0 has no AgreementResponse model.
 - **Implementation:** Not used: agreement retrieval is optional and not used (DPS-CB-008).
 - **Evidence:** None needed.
 
@@ -683,7 +683,7 @@ the initiating command can race its callback. Static unprotected endpoints do no
 security, or per-flow lifecycle control. The current acceptance gate exists only in the test fixture,
 not production coordination.
 
-Local test run (2026-12-09): Gradle 9.5.1 `./gradlew clean build` passed on Eclipse Temurin 25 with Java 21
+Local test run (2026-12-10): Gradle 9.9.2 `./gradlew clean build` passed on Eclipse Temurin 25 with Java 21
 compilation target. JUnit XML and HTML reports are generated under `examples/java-sdk/build/test-results/test`
 and `examples/java-sdk/build/reports/tests/test` (removed by `clean`).
 Logged non-2xx transfer failures are deliberate negative tests. Evidence covers only the routes, addresses,
@@ -691,8 +691,8 @@ synchronous acceptance, successful HTTP/completion and non-2xx/error callbacks d
 An EDC/DSP integration was not exercised; no full DPS conformance is claimed.
 OAuth evidence and remaining limitations are recorded separately in the OAuth section below.
 
-The 2026-12-09 local test run had 103 cases, zero failures/errors/skips (48 isolated action unit cases, 21 configuration
-unit cases, 9 OAuth, 3 HTTPS, 13 signaling status, 9 transfer integration cases). JUnit (BOM 6.1.3) and Mockito 5.24.0
+The 2026-12-10 local test run had 120 cases, zero failures/errors/skips (48 isolated action unit cases, 22 configuration
+unit cases, 25 OAuth, 3 HTTPS, 13 signaling status, 9 transfer integration cases). JUnit (BOM 6.1.3) and Mockito 5.25.0
 are test-only dependencies; Mockito isolates the final backend without production interface changes. Tests use JDK
 HttpServer/Nimbus, generated in-memory keys/credentials, real SDK OAuth and direct SDK controllers, without external
 provider deployment. No TCK, provider integration or complete claims/security conformance was
@@ -713,7 +713,8 @@ example's choice to fail such transfers; unresolved), the TCK's push endpointTyp
 The 8/28 result was reproduced with the Compose setup and with a SUT outside Compose. A rerun on 2026-12-09, after the
 fixes for conflicting requests, null fields and unadvertised profiles and with the base scenarios' profile parameters
 set to the advertised URIs, passed the same 8/28 with the Compose setup and with a SUT outside Compose; only the
-failure message of `DP_P_HTTP_PULL` changed. Raw reports are written to
+failure message of `DP_P_HTTP_PULL` changed. A rerun on 2026-12-10 with SDK 1.3.0, which validates `iss` and `aud`
+and checks flow ownership, passed the same 8/28 with the Compose setup and with a SUT outside Compose. Raw reports are written to
 `examples/java-sdk/build/reports/tck/` and are not committed.
 
 ## HTTP transfer profile (DPS-HTTP-*, DPS-TR-*, DPS-ATC-*)
@@ -922,7 +923,7 @@ without certificates.
 
 ## TCK evidence by requirement
 
-Derived from the 2026-12-09 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
+Derived from the 2026-12-10 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
 under every requirement it maps to, although it usually fails at one step; the
 [recorded result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on
 DPS-API-020 and DPS-MSG-018 (status polling) and on accepting the TCK's message fields. Requirements not listed have
@@ -976,13 +977,14 @@ Obligations are defined in section 7.4 of the [requirements map](../../../docs/r
 below restate them only as context for this example's findings. DPS-OAUTH-002 records a schema limitation rather
 than an obligation of its own; the required fields it refers to are tracked under DPS-OAUTH-001. Profile rules
 outside the map remain unmapped; the TCK does not test authorization profiles. Relevant SDK reference:
-[`Oauth2ClientCredentialsAuthorization`, v1.2.1](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
+[`Oauth2ClientCredentialsAuthorization`, v1.3.0](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
 All entries have at most partial local evidence and no TCK evidence.
 
 Claim validation gaps, accepted for now, are recorded under DPS-OAUTH-005 to DPS-OAUTH-007.
-Only SDK prepare/start authenticate; status/completed without a header still succeed.
-SDK 1.2.1 strips seven characters without validating the Bearer scheme.
-Other lifecycle and registration/deletion routes are unprotected.
+The SDK authenticates every signaling route and rejects requests for a flow created by another registered control
+plane with HTTP 403 (`OAuthIntegrationTest.flowOperation_missingAuthorization_shouldReturn401AndKeepFlow` and
+`flowOperation_otherControlPlane_shouldReturn403AndKeepFlow`). SDK 1.3.0 strips seven characters without validating the Bearer scheme.
+Control-plane registration and deletion routes are unprotected.
 SDK `registerOn` sends bootstrap PUT without Authorization; callback token failures can
 be ignored when constructing the HTTP request, potentially sending an unauthenticated
 callback. Token HTTP status and `token_type` are not validated. These are documented
@@ -995,7 +997,7 @@ limitations, not production security or verified protocol behavior.
 | [DPS-OAUTH-003](#dps-oauth-003) | Implemented but unverified | Missing `kid`, rotation and multiple keys not tested |
 | [DPS-OAUTH-004](#dps-oauth-004) | Implemented but unverified | No service-account ID mapping |
 | [DPS-OAUTH-005](#dps-oauth-005) | Implemented but unverified | Missing `exp` accepted |
-| [DPS-OAUTH-006](#dps-oauth-006) | Partially verified | `iss`, `aud`, `iat`, `exp` not required |
+| [DPS-OAUTH-006](#dps-oauth-006) | Partially verified | `iat`, `exp` not required |
 | [DPS-OAUTH-007](#dps-oauth-007) | Not implemented | No `jti` replay detection |
 
 ### DPS-OAUTH-001
@@ -1020,7 +1022,7 @@ limitations, not production security or verified protocol behavior.
 
 - **Obligation and applicability (context):** JWT `sub` MUST identify issuing plane: CP token equals `controlplaneId`; DP token equals `dataplaneId`.
 - **SDK support and implementation:** Partial: SDK extracts `sub`; prepare/start resolve that registered CP and save its ID. Provider owns correct plane identity mapping; callback token comes from peer token endpoint.
-- **Evidence and limitations:** `OAuthIntegrationTest.prepare_validToken_shouldSelectRegisteredControlPlane` succeeds for the registered CP; rejection cases cover missing subject and valid unknown CP with HTTP 401/no flow. `callback_transferFinished_shouldAuthenticateWithPeerClientCredentials` verifies that the callback token is obtained from the registered peer token endpoint with the peer credentials; the token's claims are issued by that endpoint and not checked by the data plane. No service-account ID-to-plane-ID rewrite.
+- **Evidence and limitations:** `OAuthIntegrationTest.prepare_validToken_shouldSelectRegisteredControlPlane` succeeds for the registered CP; rejection cases cover missing subject and valid unknown CP with HTTP 401/no flow; `flowOperation_otherControlPlane_shouldReturn403AndKeepFlow` shows that another registered CP's token is resolved to that CP, which may not access the flow. `callback_transferFinished_shouldAuthenticateWithPeerClientCredentials` verifies that the callback token is obtained from the registered peer token endpoint with the peer credentials; the token's claims are issued by that endpoint and not checked by the data plane. No service-account ID-to-plane-ID rewrite.
 
 ### DPS-OAUTH-005
 
@@ -1031,8 +1033,8 @@ limitations, not production security or verified protocol behavior.
 ### DPS-OAUTH-006
 
 - **Obligation and applicability (context):** Access tokens MUST be JWTs with `iss`, `sub`, `aud`, `iat` and `exp`. Applies to incoming control-plane tokens; the data plane's own tokens are issued by its OAuth server.
-- **SDK support and implementation:** Partial: SDK `Oauth2ClientCredentialsAuthorization.extractCallerId` processes signed JWTs with Nimbus and requires `sub`. It has no expected issuer or audience and does not require `iat` or `exp`; these gaps are accepted for now. Main adds no claim validator.
-- **Evidence and limitations:** `OAuthIntegrationTest.prepare_invalidAuthorization_shouldReturn401WithoutPersistingFlow` rejects unsigned and subject-less tokens. Not implemented: rejection of tokens without `iss`, `aud`, `iat` or `exp`, or with a wrong `aud`.
+- **SDK support and implementation:** Partial: SDK `Oauth2ClientCredentialsAuthorization.extractCallerId` processes signed JWTs with Nimbus, requires `sub`, requires `iss` to equal the expected issuer and `aud` to contain the expected audience. It does not require `iat` or `exp`; this gap is accepted for now. `DataplaneApplication` passes the configured `DATAPLANE_OAUTH2_ISSUER` as issuer and the data plane ID as audience; it adds no claim validator. A single expected issuer applies to all registered control planes.
+- **Evidence and limitations:** `OAuthIntegrationTest.prepare_invalidAuthorization_shouldReturn401WithoutPersistingFlow` rejects unsigned tokens and tokens without `sub`, `iss` or `aud`, or with a wrong `iss` or `aud`. Not implemented: rejection of tokens without `iat` or `exp`.
 
 ### DPS-OAUTH-007
 

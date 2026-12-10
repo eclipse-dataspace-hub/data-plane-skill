@@ -1,13 +1,18 @@
 package org.eclipse.dataspacehub.example.dataplane;
 
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
+import org.eclipse.dataplane.domain.registration.AuthorizationProfile;
+import org.eclipse.dataplane.domain.registration.ControlPlaneRegistrationMessage;
 import org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.URI;
+import java.net.http.HttpResponse;
 import java.util.Map;
 
 import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.JSON;
@@ -22,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * OAuth 2.0 client credentials handling of the real SDK: advertised OAuth configuration, inbound token validation
- * and outbound callback authentication. Evidence for supported SDK claims, not full OAuth profile conformance.
+ * OAuth 2.0 client credentials handling of the real SDK: advertised OAuth configuration, inbound token validation,
+ * flow ownership and outbound callback authentication. Evidence for supported SDK claims, not full OAuth profile conformance.
  */
 @Tag("integration")
 class OAuthIntegrationTest {
@@ -42,7 +47,8 @@ class OAuthIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"missing", "unsigned", "invalid-signature", "no-sub", "expired", "unknown-cp"})
+    @ValueSource(strings = {"missing", "unsigned", "invalid-signature", "no-sub", "expired", "unknown-cp",
+            "no-iss", "wrong-iss", "no-aud", "wrong-aud"})
     void prepare_invalidAuthorization_shouldReturn401WithoutPersistingFlow(String kind) throws Exception {
         try (var fixture = new SinglePlaneFixture()) {
             var valid = claims("controlplane", "synthetic-dataplane", false);
@@ -55,6 +61,10 @@ class OAuthIntegrationTest {
                 case "expired" -> bearer(fixture.signingKey, claims("controlplane", "synthetic-dataplane", true));
                 case "unknown-cp" -> bearer(fixture.signingKey,
                         claims("unknown-controlplane", "synthetic-dataplane", false));
+                case "no-iss" -> bearer(fixture.signingKey, new JWTClaimsSet.Builder(valid).issuer(null).build());
+                case "wrong-iss" -> bearer(fixture.signingKey, new JWTClaimsSet.Builder(valid).issuer("other").build());
+                case "no-aud" -> bearer(fixture.signingKey, claims("controlplane", null, false));
+                case "wrong-aud" -> bearer(fixture.signingKey, claims("controlplane", "other-dataplane", false));
                 default -> throw new IllegalArgumentException(kind);
             };
 
@@ -76,6 +86,37 @@ class OAuthIntegrationTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"status", "started", "completed", "suspend", "resume", "terminate"})
+    void flowOperation_otherControlPlane_shouldReturn403AndKeepFlow(String operation) throws Exception {
+        try (var fixture = new SinglePlaneFixture()) {
+            fixture.accept("prepare", "owned", PULL, null);
+            fixture.plane.registerControlPlane(new ControlPlaneRegistrationMessage("other-controlplane",
+                    URI.create(fixture.cpBase), new AuthorizationProfile("oauth2_client_credentials"))).orElseThrow();
+            var otherToken = bearer(fixture.signingKey, claims("other-controlplane", "synthetic-dataplane", false));
+
+            var response = flowOperation(fixture, operation, otherToken);
+
+            assertEquals(403, response.statusCode(), response.body());
+            assertEquals("PREPARED", fixture.plane.getById("owned").orElseThrow().getState().name());
+            fixture.assertNoFurtherActivity();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status", "started", "completed", "suspend", "resume", "terminate"})
+    void flowOperation_missingAuthorization_shouldReturn401AndKeepFlow(String operation) throws Exception {
+        try (var fixture = new SinglePlaneFixture()) {
+            fixture.accept("prepare", "owned", PULL, null);
+
+            var response = flowOperation(fixture, operation, null);
+
+            assertEquals(401, response.statusCode(), response.body());
+            assertEquals("PREPARED", fixture.plane.getById("owned").orElseThrow().getState().name());
+            fixture.assertNoFurtherActivity();
+        }
+    }
+
     @Test
     void callback_transferFinished_shouldAuthenticateWithPeerClientCredentials() throws Exception {
         try (var fixture = new SinglePlaneFixture()) {
@@ -91,5 +132,13 @@ class OAuthIntegrationTest {
             assertEquals("Bearer " + fixture.accessToken, take(fixture.callbacks).authorization());
             fixture.assertNoFurtherActivity();
         }
+    }
+
+    private static HttpResponse<String> flowOperation(SinglePlaneFixture fixture, String operation,
+                                                      String authorization) throws Exception {
+        if (operation.equals("status")) {
+            return fixture.get("owned/status", authorization);
+        }
+        return fixture.post("owned/" + operation, Map.of("messageId", operation), authorization);
     }
 }

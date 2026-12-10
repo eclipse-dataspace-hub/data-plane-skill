@@ -52,6 +52,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_ADVERTISED_JWKS_URI_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_CLIENT_ID_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_CLIENT_SECRET_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_ISSUER_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_JWKS_URI_KEY;
+import static org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration.OAUTH2_TOKEN_ENDPOINT_KEY;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PULL_ENDPOINT_TYPE;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PUSH_ENDPOINT_TYPE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -73,6 +79,8 @@ public final class SinglePlaneFixture implements AutoCloseable {
     public static final ObjectMapper JSON = new ObjectMapper();
     public static final String PUSH = "https://w3id.org/dspace-sig/profile/http-push";
     public static final String PULL = "https://w3id.org/dspace-sig/profile/http-pull";
+    /** Issuer of the synthetic control plane's tokens, configured as the expected {@code iss}. */
+    public static final String ISSUER = "synthetic-controlplane";
     public final RSAKey signingKey;
     public final String accessToken = "synthetic-access-token-" + UUID.randomUUID();
     public final String peerClientId = "peer+" + UUID.randomUUID();
@@ -123,7 +131,8 @@ public final class SinglePlaneFixture implements AutoCloseable {
             plane = Dataplane.newInstance().id("synthetic-dataplane")
                     .endpoint(URI.create("http://localhost/synthetic-dataplane"))
                     .authorizationProfile(oauth.authorizationProfile())
-                    .registerAuthorization(new Oauth2ClientCredentialsAuthorization(oauth.jwksUri()))
+                    .registerAuthorization(new Oauth2ClientCredentialsAuthorization(oauth.jwksUri(), oauth.issuer(),
+                            "synthetic-dataplane"))
                     .onPrepare(flow -> new OnPrepareAction(backend, states).action(flow))
                     .onStart(flow -> new OnStartAction(backend, states).action(flow))
                     .onStarted(flow -> new OnStartedAction(backend).action(flow))
@@ -236,6 +245,21 @@ public final class SinglePlaneFixture implements AutoCloseable {
     }
 
     /**
+     * Sends a GET request to the data plane's signaling API.
+     *
+     * @param path path below {@code /v1/dataflows/}, for example {@code <id>/status}
+     * @param authorization value of the {@code Authorization} header, or {@code null} to send none
+     */
+    public HttpResponse<String> get(String path, String authorization) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(base + "/v1/dataflows/" + path))
+                .timeout(Duration.ofSeconds(10)).GET();
+        if (authorization != null) {
+            request.header("Authorization", authorization);
+        }
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
      * Sends a prepare or start message authorized by the control plane and asserts that the data plane accepted it.
      *
      * @param operation {@code prepare} or {@code start}
@@ -300,11 +324,12 @@ public final class SinglePlaneFixture implements AutoCloseable {
     }
 
     private static Map<String, String> oauthValues(String base) {
-        return Map.of("dataplane.oauth2.jwks.uri", base + "/jwks",
-                "dataplane.oauth2.token.endpoint", base + "/local-token",
-                "dataplane.oauth2.client.id", "local+" + UUID.randomUUID(),
-                "dataplane.oauth2.client.secret", UUID.randomUUID() + " &=+",
-                "dataplane.oauth2.advertised.jwks.uri", base + "/local-jwks");
+        return Map.of(OAUTH2_JWKS_URI_KEY, base + "/jwks",
+                OAUTH2_TOKEN_ENDPOINT_KEY, base + "/local-token",
+                OAUTH2_CLIENT_ID_KEY, "local+" + UUID.randomUUID(),
+                OAUTH2_CLIENT_SECRET_KEY, UUID.randomUUID() + " &=+",
+                OAUTH2_ADVERTISED_JWKS_URI_KEY, base + "/local-jwks",
+                OAUTH2_ISSUER_KEY, ISSUER);
     }
 
     private static ConfigProvider config(Map<String, String> values) {
@@ -322,7 +347,7 @@ public final class SinglePlaneFixture implements AutoCloseable {
      */
     public static JWTClaimsSet claims(String subject, String audience, boolean expired) {
         var now = Instant.now();
-        return new JWTClaimsSet.Builder().issuer("synthetic-controlplane").subject(subject).audience(audience)
+        return new JWTClaimsSet.Builder().issuer(ISSUER).subject(subject).audience(audience)
                 .issueTime(Date.from(now.minusSeconds(expired ? 1200 : 5)))
                 .expirationTime(Date.from(now.plusSeconds(expired ? -600 : 600)))
                 .jwtID(UUID.randomUUID().toString()).build();
