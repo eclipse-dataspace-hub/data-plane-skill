@@ -7,7 +7,6 @@ import org.eclipse.dataplane.logic.OnStart;
 import org.eclipse.dataspacehub.example.dataplane.backend.BackendService;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Objects;
 
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PULL_ENDPOINT_TYPE;
@@ -15,17 +14,19 @@ import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTT
 
 public class OnStartAction implements OnStart {
     private final BackendService backend;
+    private final FlowStateLookup states;
     private final boolean requireHttps;
 
-    public OnStartAction(BackendService backend) {
-        this(backend, false);
+    public OnStartAction(BackendService backend, FlowStateLookup states) {
+        this(backend, states, false);
     }
 
     /**
      * @param requireHttps whether the push destination must be an HTTPS endpoint (HTTP Transfer Profile)
      */
-    public OnStartAction(BackendService backend, boolean requireHttps) {
+    public OnStartAction(BackendService backend, FlowStateLookup states, boolean requireHttps) {
         this.backend = Objects.requireNonNull(backend);
+        this.states = Objects.requireNonNull(states);
         this.requireHttps = requireHttps;
     }
 
@@ -34,12 +35,16 @@ public class OnStartAction implements OnStart {
         if (!InvalidRequest.hasSupportedProfile(dataFlow)) {
             return InvalidRequest.unsupportedProfile(dataFlow);
         }
+        // The SDK would replace a stored flow; a start for an existing flow must be rejected (DPS-API-007).
+        if (states.find(dataFlow.getId()).isPresent()) {
+            return InvalidRequest.conflict("Data flow " + dataFlow.getId() + " already exists");
+        }
         if (dataFlow.isPull()) {
             if (dataFlow.getDataAddress() != null) {
                 return InvalidRequest.badRequest("A consumer-pull start message must not contain a data address");
             }
             dataFlow.setDataAddress(new DataAddress(HTTP_PULL_ENDPOINT_TYPE,
-                    backend.pullEndpoint().toString(), List.of()));
+                    backend.pullEndpoint().toString(), null));
             return Result.success(dataFlow);
         }
         var address = dataFlow.getDataAddress();

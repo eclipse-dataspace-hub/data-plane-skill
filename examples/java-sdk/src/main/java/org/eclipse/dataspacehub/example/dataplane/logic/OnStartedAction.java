@@ -30,6 +30,9 @@ public class OnStartedAction implements OnStarted {
 
     @Override
     public Result<DataFlow> action(DataFlow dataFlow) {
+        if (FlowStateLookup.isFinal(dataFlow.getState())) {
+            return InvalidRequest.finalState(dataFlow.getState());
+        }
         if (!InvalidRequest.hasSupportedProfile(dataFlow)) {
             return InvalidRequest.unsupportedProfile(dataFlow);
         }

@@ -7,13 +7,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.PULL;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.PUSH;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.address;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.message;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** HTTP status codes of the real SDK controllers for application-owned validation. */
 @Tag("integration")
@@ -58,10 +63,43 @@ class SignalingStatusIntegrationTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"prepare", "start"})
+    void prepareOrStart_existingFlow_shouldReturn409AndKeepFlow(String operation) throws Exception {
+        try (var fixture = new SinglePlaneFixture()) {
+            var id = "existing";
+            fixture.accept("start", id, PULL, null);
+
+            var response = fixture.post(operation, message(id, PULL, null), fixture.controlPlaneToken());
+
+            assertEquals(409, response.statusCode(), response.body());
+            assertEquals("STARTED", fixture.plane.getById(id).orElseThrow().getState().name());
+            fixture.assertNoFurtherActivity();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"completed", "terminate"})
+    void completedOrTerminate_completedFlow_shouldReturn409AndKeepState(String operation) throws Exception {
+        try (var fixture = new SinglePlaneFixture()) {
+            var id = "completed";
+            fixture.accept("start", id, PULL, null);
+            var token = fixture.controlPlaneToken();
+            assertEquals(200, fixture.post(id + "/completed", Map.of(), token).statusCode());
+
+            var response = fixture.post(id + "/" + operation, Map.of("messageId", operation), token);
+
+            assertEquals(409, response.statusCode(), response.body());
+            assertEquals("COMPLETED", fixture.plane.getById(id).orElseThrow().getState().name());
+            fixture.assertNoFurtherActivity();
+        }
+    }
+
     static Stream<Arguments> invalidInitialRequests() {
         return Stream.of(
                 Arguments.of("prepare", "unsupported profile", "unsupported", null),
                 Arguments.of("start", "unsupported profile", "unsupported", null),
+                Arguments.of("start", "short profile name", "http-push", address("https://consumer.example/sink", true)),
                 Arguments.of("start", "pull with data address", PULL, address("https://provider.example/data", false)),
                 Arguments.of("start", "push without data address", PUSH, null),
                 Arguments.of("start", "push with foreign endpoint type", PUSH,

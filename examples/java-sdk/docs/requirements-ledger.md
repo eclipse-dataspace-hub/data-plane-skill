@@ -32,7 +32,7 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-CON-001](#dps-con-001) | Implemented but unverified | No TCK evidence |
 | [DPS-CON-002](#dps-con-002) | Implemented but unverified | No non-finite backend; no TCK evidence |
 | [DPS-CON-003](#dps-con-003) | Not applicable | – |
-| [DPS-CON-004](#dps-con-004) | Partially verified | Terminate does not stop backend work |
+| [DPS-CON-004](#dps-con-004) | Partially verified | Running request not aborted; pull source stays reachable |
 | [DPS-STM-001](#dps-stm-001) | Partially verified | SUSPENDED not supported |
 | [DPS-STM-002](#dps-stm-002) | Verified against the pinned baseline | – |
 | [DPS-STM-003](#dps-stm-003) | Verified against the pinned baseline | – |
@@ -40,7 +40,7 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-STM-005](#dps-stm-005) | Not implemented | Suspension not implemented |
 | [DPS-STM-006](#dps-stm-006) | Unresolved | Timing and concurrency not covered |
 | [DPS-STM-007](#dps-stm-007) | Partially verified | PREPARED and SUSPENDED not covered |
-| [DPS-STM-008](#dps-stm-008) | Not implemented | Terminal states not protected |
+| [DPS-STM-008](#dps-stm-008) | Partially verified | Check and save not atomic |
 | [DPS-STM-009](#dps-stm-009) | Implemented but unverified | Static sink, not per flow |
 | [DPS-STM-010](#dps-stm-010) | Implemented but unverified | STARTED precedes actual sending |
 | [DPS-STM-011](#dps-stm-011) | Not applicable | Optional; not selected |
@@ -54,7 +54,7 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-SEQ-006](#dps-seq-006) | Not implemented | Resumption not implemented |
 | [DPS-SEQ-007](#dps-seq-007) | Not implemented | Resumption not implemented |
 | [DPS-MSG-001](#dps-msg-001) | Implemented but unverified | Plain HTTP by default |
-| [DPS-MSG-002](#dps-msg-002) | Partially verified | Callback subpath not tested |
+| [DPS-MSG-002](#dps-msg-002) | Partially verified | Callback subpath not tested; registered endpoint form open (Q-11) |
 | [DPS-MSG-003](#dps-msg-003) | Partially verified | Input messageId not checked |
 | [DPS-MSG-004](#dps-msg-004) | Implemented but unverified | Requiredness not checked |
 | [DPS-MSG-005](#dps-msg-005) | Implemented but unverified | Requiredness not checked |
@@ -62,14 +62,14 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-MSG-007](#dps-msg-007) | Partially verified | Missing ID yields HTTP 500 |
 | [DPS-MSG-008](#dps-msg-008) | Implemented but unverified | Requiredness not checked |
 | [DPS-MSG-009](#dps-msg-009) | Implemented but unverified | Dataset not used to select data |
-| [DPS-MSG-010](#dps-msg-010) | Partially verified | Unadvertised profile names accepted |
+| [DPS-MSG-010](#dps-msg-010) | Verified against the pinned baseline | – |
 | [DPS-MSG-011](#dps-msg-011) | Implemented but unverified | Claims not retained by the SDK |
 | [DPS-MSG-012](#dps-msg-012) | Implemented but unverified | No test; start drops labels |
 | [DPS-MSG-013](#dps-msg-013) | Implemented but unverified | No test; start drops metadata |
 | [DPS-MSG-014](#dps-msg-014) | Verified against the pinned baseline | – |
 | [DPS-MSG-015](#dps-msg-015) | Partially verified | Unreached states; SDK enum mismatch |
-| [DPS-MSG-016](#dps-msg-016) | Partially verified | Absent address serialized as null |
-| [DPS-MSG-017](#dps-msg-017) | Partially verified | `error: null` in responses |
+| [DPS-MSG-016](#dps-msg-016) | Verified against the pinned baseline | – |
+| [DPS-MSG-017](#dps-msg-017) | Verified against the pinned baseline | – |
 | [DPS-MSG-018](#dps-msg-018) | Partially verified | Unreached states as in DPS-MSG-015 |
 | [DPS-API-001](#dps-api-001) | Verified against the pinned baseline | – |
 | [DPS-API-002](#dps-api-002) | Not applicable | Optional asynchronous preparation not used |
@@ -77,7 +77,7 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-API-004](#dps-api-004) | Partially verified | Push start lacks TCK evidence |
 | [DPS-API-005](#dps-api-005) | Not applicable | Optional asynchronous startup not used |
 | [DPS-API-006](#dps-api-006) | Partially verified | Push and HTTP pull not covered by the TCK |
-| [DPS-API-007](#dps-api-007) | Not implemented | Duplicate start accepted |
+| [DPS-API-007](#dps-api-007) | Verified against the pinned baseline | – |
 | [DPS-API-008](#dps-api-008) | Partially verified | No passing TCK evidence |
 | [DPS-API-009](#dps-api-009) | Implemented but unverified | Not exercised by the TCK |
 | [DPS-API-010](#dps-api-010) | Partially verified | Suspension unsupported; TCK conflict |
@@ -87,7 +87,7 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-API-014](#dps-api-014) | Not implemented | Suspension not implemented |
 | [DPS-API-015](#dps-api-015) | Not implemented | Resumption not implemented |
 | [DPS-API-016](#dps-api-016) | Not implemented | Resumption not implemented |
-| [DPS-API-017](#dps-api-017) | Partially verified | Backend work not terminated |
+| [DPS-API-017](#dps-api-017) | Partially verified | Suspended flows; pull source stays reachable |
 | [DPS-API-018](#dps-api-018) | Implemented but unverified | No test |
 | [DPS-API-019](#dps-api-019) | Verified against the pinned baseline | – |
 | [DPS-API-020](#dps-api-020) | Partially verified | Client-error response not tested |
@@ -104,7 +104,7 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-REG-003](#dps-reg-003) | Implemented but unverified | Peer input not fully validated |
 | [DPS-REG-004](#dps-reg-004) | Implemented but unverified | Registration endpoints unprotected |
 | [DPS-REG-005](#dps-reg-005) | Implemented but unverified | Value not asserted |
-| [DPS-REG-006](#dps-reg-006) | Implemented but unverified | Plain HTTP by default |
+| [DPS-REG-006](#dps-reg-006) | Implemented but unverified | Plain HTTP by default; endpoint form open (Q-11) |
 | [DPS-REG-007](#dps-reg-007) | Implemented but unverified | Value not asserted |
 | [DPS-REG-008](#dps-reg-008) | Not implemented | Empty labels array sent |
 | [DPS-REG-009](#dps-reg-009) | Partially verified | No deregistration; update untested |
@@ -114,9 +114,9 @@ applicable entry states why the requirement's applicability condition does not h
 | [DPS-REG-013](#dps-reg-013) | Implemented but unverified | No HTTP test |
 | [DPS-REG-014](#dps-reg-014) | Implemented but unverified | No test |
 | [DPS-REG-015](#dps-reg-015) | Implemented but unverified | No test |
-| [DPS-EXT-001](#dps-ext-001) | Not implemented | Generated addresses not DSP-valid |
+| [DPS-EXT-001](#dps-ext-001) | Implemented but unverified | No schema validation; property serialization (DPS-EXT-004) |
 | [DPS-EXT-002](#dps-ext-002) | Implemented but unverified | `@type` not asserted |
-| [DPS-EXT-003](#dps-ext-003) | Not implemented | Empty endpointProperties array |
+| [DPS-EXT-003](#dps-ext-003) | Partially verified | `DP_P_HTTP_PULL` fails for missing tokens |
 | [DPS-EXT-004](#dps-ext-004) | Not applicable | SDK writes `type`, not `@type` |
 | [DPS-EXT-005](#dps-ext-005) | Not applicable | – |
 | [DPS-EXT-006](#dps-ext-006) | Not applicable | – |
@@ -143,8 +143,8 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-CON-004
 
 - **SDK support:** Partial: SDK [`Dataplane`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/Dataplane.java) keeps one [`DataFlow`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/dataflow/DataFlow.java) per `dataFlowId` and saves its transitions; whether states reflect the wire protocol is application-owned.
-- **Implementation:** STARTED is saved when the push job is queued or the pull source is returned; COMPLETED and TERMINATED follow backend success or failure through `DataplaneApplication` (`notifyCompleted`, `notifyErrored`). Terminate does not reach the backend: `OnTerminateAction` is a no-op, a queued push job still runs, and the static pull source stays reachable.
-- **Evidence:** `TransferIntegrationTest` (`Push.transfer_push_shouldCompleteDataFlow`, `Pull.transfer_pull_shouldCompleteDataFlow`, `Push.transfer_backendFailureDuringPush_shouldTerminateDataFlow`, `Pull.transfer_backendFailureDuringPull_shouldTerminateDataFlow`) checks that COMPLETED or TERMINATED is reported only after the backend's HTTP exchange. Not covered: stopping backend work on termination, which is not implemented.
+- **Implementation:** STARTED is saved when the push job is queued or the pull source is returned; COMPLETED follows backend success through `OutcomeReporter`, and backend failures are reported with `errored`. Terminate reaches the backend: `OnTerminateAction` cancels the flow's job (`BackendService.cancel`), so a job that has not sent its HTTP request is skipped and no result is reported. A request in progress is not aborted, and the static pull source stays reachable.
+- **Evidence:** `TransferIntegrationTest` (`Push.transfer_push_shouldCompleteDataFlow`, `Pull.transfer_pull_shouldCompleteDataFlow`, `Push.transfer_backendFailureDuringPush_shouldReportError`, `Pull.transfer_backendFailureDuringPull_shouldReportError`) checks that results are reported only after the backend's HTTP exchange; `Push.transfer_terminatedBeforeBackendResult_shouldNotReportResult` checks that a terminated flow reports no result; `OnTerminateActionTest.action_startedFlow_shouldCancelBackendTransfer` checks the cancellation. Not covered: aborting a request in progress and revoking pull access, which are not implemented.
 
 ### DPS-STM-001
 
@@ -185,14 +185,14 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-STM-007
 
 - **SDK support:** Partial: SDK `Dataplane.terminate` sets TERMINATED in any state, runs `OnTerminate` and saves; it does not exclude terminal states (DPS-STM-008).
-- **Implementation:** `OnTerminateAction` is a no-op; backend work is not stopped (DPS-API-017).
-- **Evidence:** Passed `DP_P_PULL` 01-02, `DP_C_PULL` 01-02 and `DP_C_PUSH` 01-02 (termination from STARTED). Failed: the 02-02 scenarios (termination after suspension, which is not supported) and `DP_P_PUSH` 01-02, 02-02, which fail at `/start` ([known TCK issue 1](../../../tck/scenario-map.md#known-tck-issues)). `OnTerminateActionTest.action_anyFlow_shouldReturnFlowUnchanged` covers only the no-op. Not covered: termination from PREPARED and SUSPENDED.
+- **Implementation:** `OnTerminateAction` cancels the flow's backend job (DPS-API-017) and rejects a flow already in a final state (DPS-STM-008).
+- **Evidence:** Passed `DP_P_PULL` 01-02, `DP_C_PULL` 01-02 and `DP_C_PUSH` 01-02 (termination from STARTED). Failed: the 02-02 scenarios (termination after suspension, which is not supported) and `DP_P_PUSH` 01-02, 02-02, which fail at `/start` ([known TCK issue 1](../../../tck/scenario-map.md#known-tck-issues)). `OnTerminateActionTest.action_startedFlow_shouldCancelBackendTransfer`. Not covered: termination from PREPARED and SUSPENDED.
 
 ### DPS-STM-008
 
 - **SDK support:** Application-owned: SDK `Dataplane.terminate`, `completed`, `started`, `notifyCompleted` and `notifyErrored` change the state regardless of the current one, including COMPLETED and TERMINATED.
-- **Implementation:** Not implemented: the actions do not check the state, so for example terminate after COMPLETED saves TERMINATED, and a backend completion after terminate saves COMPLETED. Rejection codes are unspecified (Q-05).
-- **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
+- **Implementation:** `OnStartedAction`, `OnCompletedAction` and `OnTerminateAction` reject a flow in COMPLETED or TERMINATED with HTTP 409 (`InvalidRequest.finalState`); `OnTerminateAction` reads the state before termination through `FlowStateLookup`, because the SDK sets TERMINATED before calling it. `OnPrepareAction` and `OnStartAction` reject an existing flow, which the SDK would otherwise replace (DPS-API-007). `OutcomeReporter` does not report a backend result for a flow in a final state. Interpretation: rejection codes are unspecified (Q-05); the example uses 409. The state check and the SDK's save are not atomic, so concurrent messages for one flow can still change a final state. Suspend and resume are not implemented and change no state (DPS-STM-005).
+- **Evidence:** `OnStartedActionTest`, `OnCompletedActionTest` and `OnTerminateActionTest`: `action_flowInFinalState_shouldBeRejectedAsConflict…`; `SignalingStatusIntegrationTest.completedOrTerminate_completedFlow_shouldReturn409AndKeepState`; `TransferIntegrationTest.outcome_flowAlreadyTerminated_shouldNotBeReported`. Not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)). Not covered: concurrent messages for one flow.
 
 ### DPS-STM-009
 
@@ -276,7 +276,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 - **SDK support:** Partial: SDK controllers use the relative paths `/v1/dataflows` and `/v1/controlplanes`; callbacks append `/transfers/<id>/dataflow/<action>` to the registered endpoint (`DataFlow.callbackEndpointFor`), keeping any subpath.
 - **Implementation:** `JettyManager` serves the controllers below `dataplane.api.path` (default `/api`); `dataplane.url` sets the advertised base.
-- **Evidence:** All integration tests use `SinglePlaneFixture`, which serves the SDK controllers below `/nested/api`. Not covered: callback URLs with a control-plane subpath; the fixture's control plane is registered at its root.
+- **Evidence:** All integration tests use `SinglePlaneFixture`, which serves the SDK controllers below `/nested/api`. Not covered: callback URLs with a control-plane subpath; the fixture's control plane is registered at its root. Whether the registered `endpoint` is the base URL or the `/dataflows` URL is open (Q-11); see DPS-REG-006.
 
 ### DPS-MSG-003
 
@@ -323,8 +323,8 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-MSG-010
 
 - **SDK support:** Partial: SDK stores `profile` and classifies push or pull by its last `-` token (`DataFlow.isPush`, `isPull`); it does not compare it with the advertised profiles.
-- **Implementation:** `InvalidRequest.hasSupportedProfile` rejects a missing profile, or one the SDK cannot classify, with HTTP 400. Any other `*-push` or `*-pull` value is accepted, including the TCK's default short names `http-push` and `http-pull` ([known TCK issue 3](../../../tck/scenario-map.md#known-tck-issues)), which the example does not advertise. Interpretation: such a profile is unsupported.
-- **Evidence:** `OnPrepareActionTest`, `OnStartActionTest` and `OnStartedActionTest`: `action_unsupportedProfile_shouldBeRejectedWithoutWork` (missing and unsupported); `SignalingStatusIntegrationTest.prepareOrStart_invalidRequest_shouldReturn400WithoutPersistingFlow` (HTTP 400). Not covered: rejection of unadvertised `*-push` and `*-pull` names, which is not implemented.
+- **Implementation:** `InvalidRequest.hasSupportedProfile` accepts only the profile URIs the example advertises (`EndpointTypes.PROFILES`) and rejects any other or missing profile with HTTP 400, including the TCK's default short names `http-push` and `http-pull` ([known TCK issue 3](../../../tck/scenario-map.md#known-tck-issues)). Interpretation: an unadvertised profile is unsupported. The TCK setup sets the scenarios' profile parameters to the advertised URIs.
+- **Evidence:** `OnPrepareActionTest`, `OnStartActionTest` and `OnStartedActionTest`: `action_unsupportedProfile_shouldBeRejectedWithoutWork` (missing, unknown, short names and near-misses); `SignalingStatusIntegrationTest.prepareOrStart_invalidRequest_shouldReturn400WithoutPersistingFlow` (HTTP 400, including a short name). The passed TCK scenarios use the advertised profile URIs.
 
 ### DPS-MSG-011
 
@@ -359,14 +359,14 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-MSG-016
 
 - **SDK support:** Partial: SDK sets `dataAddress` only in push prepare and pull start responses; callbacks omit null fields.
-- **Implementation:** The example's JSON provider for responses (`ObjectMapperProvider`) writes null fields, so pull prepare and push start responses carry `"dataAddress": null`, which the schema (a DSP DataAddress object) does not allow. Generated addresses also carry an empty `endpointProperties` array (DPS-EXT-003).
-- **Evidence:** Address presence: see DPS-SEQ-001 and DPS-SEQ-003. Not covered: schema validity of responses; no test checks it.
+- **Implementation:** The example's JSON provider for responses (`ObjectMapperProvider`) omits null fields, so pull prepare and push start responses carry no `dataAddress`. Generated addresses omit `endpointProperties` (DPS-EXT-003).
+- **Evidence:** Address presence: see DPS-SEQ-001 and DPS-SEQ-003. `SinglePlaneFixture.accept`, used by every integration test that prepares or starts a flow, asserts that responses contain no null fields and no empty `endpointProperties`. No schema validation.
 
 ### DPS-MSG-017
 
 - **SDK support:** Partial: SDK `Dataplane.notifyErrored` sets `error` to the exception message; callbacks omit null fields.
-- **Implementation:** Backend failures carry a message (`BackendService`, `OnStartedAction.MISSING_PULL_ADDRESS`). Synchronous prepare and start responses carry `"error": null` (see DPS-MSG-016), which the schema's string type does not allow.
-- **Evidence:** `TransferIntegrationTest.Push.transfer_backendFailureDuringPush_shouldTerminateDataFlow`, `TransferIntegrationTest.Pull.transfer_backendFailureDuringPull_shouldTerminateDataFlow` and `TransferIntegrationTest.Pull.transfer_startedWithoutAddress_shouldTerminateDataFlow` assert the errored callback's `error`. Not covered: the null `error` in responses.
+- **Implementation:** Backend failures carry a message (`BackendService`, `OnStartedAction.MISSING_PULL_ADDRESS`). Synchronous prepare and start responses omit `error` (see DPS-MSG-016).
+- **Evidence:** `TransferIntegrationTest.Push.transfer_backendFailureDuringPush_shouldReportError`, `TransferIntegrationTest.Pull.transfer_backendFailureDuringPull_shouldReportError` and `TransferIntegrationTest.Pull.transfer_startedWithoutAddress_shouldReportError` assert the errored callback's `error`; `SinglePlaneFixture.accept` asserts that responses contain no null `error`.
 
 ### DPS-MSG-018
 
@@ -389,7 +389,7 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-API-003
 
 - **SDK support:** Partial: SDK `Dataplane.prepare` saves PREPARED and constructs status; SDK Jakarta controller returns HTTP 200. Application supplies sink address for push and no backend work for pull.
-- **Implementation:** `OnPrepareAction(backend)`, directly registered SDK prepare endpoint; no outgoing transfer jobs.
+- **Implementation:** `OnPrepareAction`, directly registered SDK prepare endpoint; no outgoing transfer jobs. A prepare for an existing flow is rejected with HTTP 409 (DPS-STM-008).
 - **Evidence:** `OnPrepareActionTest` verifies no submission and addresses; `TransferIntegrationTest` checks HTTP 200/PREPARED, the push sink and the absent pull address. TCK: see [TCK evidence](#tck-evidence-by-requirement).
 
 ### DPS-API-004
@@ -413,8 +413,8 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-API-007
 
 - **SDK support:** Application-owned: SDK `Dataplane.start` builds a new flow and saves it over an existing one with the same ID.
-- **Implementation:** Not implemented: `OnStartAction` does not check for an existing flow.
-- **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
+- **Implementation:** `OnStartAction` looks up the ID through `FlowStateLookup` and rejects an existing flow with HTTP 409 (`InvalidRequest.conflict`). Interpretation: the specification requires a 4xx code without naming one (Q-05).
+- **Evidence:** `OnStartActionTest.action_existingFlow_shouldBeRejectedAsConflictWithoutWork`; `SignalingStatusIntegrationTest.prepareOrStart_existingFlow_shouldReturn409AndKeepFlow`. Not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-API-008
 
@@ -432,7 +432,7 @@ applicable entry states why the requirement's applicability condition does not h
 
 - **SDK support:** Partial: SDK `Dataplane.started` sets the notification's address, runs `OnStarted`, transitions to STARTED and saves; controller returns HTTP 200.
 - **Implementation:** `OnStartedAction` acknowledges push, submits a pull job for a valid address, and accepts a pull notification without address while the backend reports the transfer as failed (`BackendService.submitFailure`). An invalid supplied address returns HTTP 400.
-- **Evidence:** `OnStartedActionTest`; `TransferIntegrationTest.Pull.transfer_startedWithoutAddress_shouldTerminateDataFlow` (200 then TERMINATED via `errored`); `SignalingStatusIntegrationTest` (400 keeps PREPARED). `DP_C_PULL` 03-01 expects completion without address (see the README). Started notifications verified by `DP_C_PULL` 01-01, 01-02, `DP_C_PUSH` 01-01 and `DP_C_HTTP_PULL` 01-01. Not covered: `DP_C_PULL` 02-01, 02-02 fail because suspension is not supported, and `DP_C_HTTP_PULL` 02-01 is a TCK/specification conflict (see the README). See [TCK evidence](#tck-evidence-by-requirement).
+- **Evidence:** `OnStartedActionTest`; `TransferIntegrationTest.Pull.transfer_startedWithoutAddress_shouldReportError` (200 then `errored`); `SignalingStatusIntegrationTest` (400 keeps PREPARED). `DP_C_PULL` 03-01 expects completion without address (see the README). Started notifications verified by `DP_C_PULL` 01-01, 01-02, `DP_C_PUSH` 01-01 and `DP_C_HTTP_PULL` 01-01. Not covered: `DP_C_PULL` 02-01, 02-02 fail because suspension is not supported, and `DP_C_HTTP_PULL` 02-01 is a TCK/specification conflict (see the README). See [TCK evidence](#tck-evidence-by-requirement).
 
 ### DPS-API-011
 
@@ -473,8 +473,8 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-API-017
 
 - **SDK support:** Partial: SDK controller exposes `POST /v1/dataflows/{id}/terminate` and returns HTTP 200; `Dataplane.terminate` sets TERMINATED, runs `OnTerminate` and saves. Unknown flows get HTTP 404 through the SDK `ExceptionMapper`.
-- **Implementation:** `OnTerminateAction` is a no-op: queued or running backend jobs are not cancelled and the static endpoints stay available; a later completion overwrites TERMINATED (DPS-STM-008).
-- **Evidence:** Passed `DP_P_PULL` 01-02, `DP_C_PULL` 01-02, `DP_C_PUSH` 01-02. Failed: `DP_P_PULL`, `DP_C_PULL` and `DP_C_PUSH` 02-02 (suspension not implemented) and `DP_P_PUSH` 01-02, 02-02 ([known TCK issue 1](../../../tck/scenario-map.md#known-tck-issues)). `OnTerminateActionTest.action_anyFlow_shouldReturnFlowUnchanged` covers only the no-op. Not covered: termination of backend work, which is not implemented, and termination after suspension.
+- **Implementation:** `OnTerminateAction` cancels the flow's backend job: a job that has not sent its HTTP request is skipped, and no result is reported (`BackendService.cancel`, `OutcomeReporter`). A request in progress is not aborted, and the static pull source stays available. A flow already in a final state is rejected with HTTP 409 (DPS-STM-008).
+- **Evidence:** Passed `DP_P_PULL` 01-02, `DP_C_PULL` 01-02, `DP_C_PUSH` 01-02. Failed: `DP_P_PULL`, `DP_C_PULL` and `DP_C_PUSH` 02-02 (suspension not implemented) and `DP_P_PUSH` 01-02, 02-02 ([known TCK issue 1](../../../tck/scenario-map.md#known-tck-issues)). `OnTerminateActionTest` (cancellation and final states); `TransferIntegrationTest.Push.transfer_terminatedBeforeBackendResult_shouldNotReportResult`. Not covered: termination after suspension, aborting a running request and revoking pull access.
 
 ### DPS-API-018
 
@@ -485,8 +485,8 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-API-019
 
 - **SDK support:** Handled: SDK controller exposes `POST /v1/dataflows/{id}/completed` for any body; `Dataplane.completed` runs `OnCompleted`, sets COMPLETED and saves; HTTP 200.
-- **Implementation:** `OnCompletedAction` is a no-op. Completion is accepted in any state (DPS-STM-008).
-- **Evidence:** Passed `DP_P_PULL` 01-01 (provider pull) and `DP_C_PUSH` 03-01 (consumer push); `OnCompletedActionTest.action_anyFlow_shouldReturnFlowUnchanged`.
+- **Implementation:** `OnCompletedAction` accepts completion unless the flow is already in a final state, which it rejects with HTTP 409 (DPS-STM-008).
+- **Evidence:** Passed `DP_P_PULL` 01-01 (provider pull) and `DP_C_PUSH` 03-01 (consumer push); `OnCompletedActionTest`.
 
 ### DPS-API-020
 
@@ -515,20 +515,20 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-CB-004
 
 - **SDK support:** Partial: SDK `Dataplane.notifyCompleted` serializes and sends completion; application owns finite-transfer timing; The example sends completion as a callback also after synchronous start, following the working reading in Q-01.
-- **Implementation:** `DataplaneApplication` wires backend success after HTTP to `notifyCompleted`, errors to `notifyErrored`. Transfer/callback failures are logged; a failed completion report attempts an error report unless interrupted. No persistence or response-order guarantee.
-- **Evidence:** `TransferIntegrationTest` verifies correlated `completed` and `errored` callbacks for push and pull and the persisted terminal state; `OAuthIntegrationTest.callback_transferFinished_shouldAuthenticateWithPeerClientCredentials` verifies their authentication. Main's callback-failure handling and shutdown behavior are not tested. Production sequencing remains unverified; TCK: see [TCK evidence](#tck-evidence-by-requirement).
+- **Implementation:** `DataplaneApplication` wires backend results to `OutcomeReporter`, which reports success after HTTP with `notifyCompleted` and errors with `notifyErrored`, and skips flows already in a final state. Transfer/callback failures are logged; a failed completion report attempts an error report unless interrupted. No persistence or response-order guarantee.
+- **Evidence:** `TransferIntegrationTest` verifies correlated `completed` and `errored` callbacks for push and pull and the persisted COMPLETED state; `OAuthIntegrationTest.callback_transferFinished_shouldAuthenticateWithPeerClientCredentials` verifies their authentication. Main's callback-failure handling and shutdown behavior are not tested. Production sequencing remains unverified; TCK: see [TCK evidence](#tck-evidence-by-requirement).
 
 ### DPS-CB-005
 
 - **SDK support:** Partial: SDK `Dataplane.notifyErrored` sends `errored` with a DataFlowStatusMessage and the exception message as `error`; deciding what is non-recoverable is application-owned (Q-07).
-- **Implementation:** `DataplaneApplication` forwards `BackendService` failures (non-2xx, I/O error, missing pull address) to `notifyErrored`; failed reports are logged, not retried.
-- **Evidence:** `TransferIntegrationTest.Push.transfer_backendFailureDuringPush_shouldTerminateDataFlow`, `TransferIntegrationTest.Pull.transfer_backendFailureDuringPull_shouldTerminateDataFlow` and `TransferIntegrationTest.Pull.transfer_startedWithoutAddress_shouldTerminateDataFlow` assert path, ID, state and error. The TCK answers `errored` with HTTP 404 and does not test it.
+- **Implementation:** `OutcomeReporter` forwards `BackendService` failures (non-2xx, I/O error, missing pull address) to `notifyErrored`; failed reports are logged, not retried.
+- **Evidence:** `TransferIntegrationTest.Push.transfer_backendFailureDuringPush_shouldReportError`, `TransferIntegrationTest.Pull.transfer_backendFailureDuringPull_shouldReportError` and `TransferIntegrationTest.Pull.transfer_startedWithoutAddress_shouldReportError` assert path, ID and error. The TCK answers `errored` with HTTP 404 and does not test it.
 
 ### DPS-CB-006
 
 - **SDK support:** Application-owned: SDK `Dataplane.notifyErrored` sets the flow to TERMINATED, sends that state, and saves it after a successful callback.
-- **Implementation:** Not implemented: the example uses `notifyErrored` unchanged.
-- **Evidence:** The tests assert the opposite: the `TransferIntegrationTest` failure tests expect TERMINATED after `errored`.
+- **Implementation:** Not implemented: the example uses `notifyErrored` unchanged. Restoring the previous state after the callback would race with a terminate message from the control plane, so this is left to the SDK.
+- **Evidence:** None. The `TransferIntegrationTest` failure tests deliberately do not assert the state after `errored`.
 
 ### DPS-CB-007
 
@@ -575,7 +575,7 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-REG-006
 
 - **SDK support:** Partial: `Dataplane.Builder.endpoint` sets the advertised `endpoint`; no HTTPS check.
-- **Implementation:** `DataplaneApplication` advertises `<dataplane.url>/v1/dataflows`; HTTPS only with TLS or an HTTPS `dataplane.url`, with a warning otherwise (DPS-MSG-001). Interpretation: the advertised URL includes `/dataflows`, while the API paths are relative to a base URL (DPS-MSG-002); RC4 does not say which of the two the control plane expects.
+- **Implementation:** `DataplaneApplication` advertises `<dataplane.url>/v1/dataflows`; HTTPS only with TLS or an HTTPS `dataplane.url`, with a warning otherwise (DPS-MSG-001). Interpretation: the advertised URL includes `/dataflows`, while the API paths are relative to a base URL (DPS-MSG-002); RC4 does not say which of the two the control plane expects (Q-11).
 - **Evidence:** None; not exercised by the TCK ([scenario map](../../../tck/scenario-map.md#not-exercised)).
 
 ### DPS-REG-007
@@ -635,7 +635,7 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-EXT-001
 
 - **SDK support:** Partial: SDK [`DataAddress`](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.2.1/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/DataAddress.java) serializes `@type`, `endpointType`, `endpoint` and `endpointProperties`, but endpoint properties with `type` instead of `@type` (DPS-EXT-004).
-- **Implementation:** Generated addresses carry an empty `endpointProperties` array, which the DSP schema does not allow (DPS-EXT-003). No schema validation.
+- **Implementation:** Generated addresses carry `@type`, `endpointType` and `endpoint`, and omit `endpointProperties` (DPS-EXT-003). Received addresses with properties are serialized by the SDK with `type` (DPS-EXT-004). No schema validation.
 - **Evidence:** None; the base TCK scenarios check address presence only.
 
 ### DPS-EXT-002
@@ -647,8 +647,8 @@ applicable entry states why the requirement's applicability condition does not h
 ### DPS-EXT-003
 
 - **SDK support:** Application-owned: SDK `DataAddress` serializes the list the application supplies, also an empty one.
-- **Implementation:** Not implemented: `OnPrepareAction` and `OnStartAction` set `endpointProperties` to an empty list, serialized as `[]`.
-- **Evidence:** `DP_P_HTTP_PULL` 01-01 failed: no access token (`authType must be bearer`), unsupported optional feature. No evidence for the empty array.
+- **Implementation:** `OnPrepareAction` and `OnStartAction` generate addresses without properties and set `endpointProperties` to `null`; `ObjectMapperProvider` omits it.
+- **Evidence:** `SinglePlaneFixture.accept` asserts that response addresses carry no `endpointProperties` (`TransferIntegrationTest.Push.prepareAndStarted_pushConsumer_shouldAdvertiseSinkWithoutBackendJob`, `TransferIntegrationTest.Pull.start_pullProvider_shouldAdvertiseSourceWithoutBackendJob`). `DP_P_HTTP_PULL` 01-01 failed (`[endpointProperties] Expecting actual not to be null`): it expects an access token, which the example does not issue (DPS-HTTP-005, unsupported optional feature).
 
 ### DPS-EXT-004
 
@@ -691,12 +691,11 @@ synchronous acceptance, successful HTTP/completion and non-2xx/error callbacks d
 An EDC/DSP integration was not exercised; no full DPS conformance is claimed.
 OAuth evidence and remaining limitations are recorded separately in the OAuth section below.
 
-The 2026-12-09 local test run had 85 cases, zero failures/errors/skips (37 isolated action unit cases, 21 configuration
-unit cases, 9 OAuth, 3 HTTPS, 8 signaling status, 7 transfer integration cases). JUnit (BOM 6.1.3) and Mockito 5.24.0
+The 2026-12-09 local test run had 103 cases, zero failures/errors/skips (48 isolated action unit cases, 21 configuration
+unit cases, 9 OAuth, 3 HTTPS, 13 signaling status, 9 transfer integration cases). JUnit (BOM 6.1.3) and Mockito 5.24.0
 are test-only dependencies; Mockito isolates the final backend without production interface changes. Tests use JDK
 HttpServer/Nimbus, generated in-memory keys/credentials, real SDK OAuth and direct SDK controllers, without external
-provider deployment. `OnCompletedActionTest` and `OnTerminateActionTest` verify only the current no-op actions, not
-suspension or backend cancellation. No TCK, provider integration or complete claims/security conformance was
+provider deployment. No TCK, provider integration or complete claims/security conformance was
 exercised.
 
 TCK setup (2026-11-27, moved to Docker Compose 2026-11-30): `examples/java-sdk/tck/run-tck.sh` runs the example,
@@ -711,7 +710,10 @@ passed 6/28, before pull started notifications without DataAddress were accepted
 (DPS-API-013/015), `DP_C_PULL` 03-01 expecting a completed pull without any source address (conflicts with the
 example's choice to fail such transfers; unresolved), the TCK's push endpointType vs. the HTTP profile
 (unresolved), and HTTP-profile token renewal.
-The 8/28 result was reproduced with the Compose setup and with a SUT outside Compose. Raw reports are written to
+The 8/28 result was reproduced with the Compose setup and with a SUT outside Compose. A rerun on 2026-12-09, after the
+fixes for conflicting requests, null fields and unadvertised profiles and with the base scenarios' profile parameters
+set to the advertised URIs, passed the same 8/28 with the Compose setup and with a SUT outside Compose; only the
+failure message of `DP_P_HTTP_PULL` changed. Raw reports are written to
 `examples/java-sdk/build/reports/tck/` and are not committed.
 
 ## HTTP transfer profile (DPS-HTTP-*, DPS-TR-*, DPS-ATC-*)
@@ -781,7 +783,7 @@ without certificates.
 ### DPS-HTTP-005
 
 - **Implementation:** Not implemented: generated addresses carry no `authorization`; `BackendService` presents no token from received addresses; the stand-in endpoints are unprotected.
-- **Evidence and limitations:** Tests only show that received addresses with `authorization` are preserved (`OnStartedActionTest.Pull.action_pullFlowWithValidAddress_shouldSubmitOneJobAndPreserveAddress`). `DP_P_HTTP_PULL` 01-01 failed (`authType must be bearer`).
+- **Evidence and limitations:** Tests only show that received addresses with `authorization` are preserved (`OnStartedActionTest.Pull.action_pullFlowWithValidAddress_shouldSubmitOneJobAndPreserveAddress`). `DP_P_HTTP_PULL` 01-01 failed (`[endpointProperties] Expecting actual not to be null`).
 
 ### DPS-HTTP-006
 
@@ -920,7 +922,7 @@ without certificates.
 
 ## TCK evidence by requirement
 
-Derived from the 2026-11-30 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
+Derived from the 2026-12-09 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
 under every requirement it maps to, although it usually fails at one step; the
 [recorded result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on
 DPS-API-020 and DPS-MSG-018 (status polling) and on accepting the TCK's message fields. Requirements not listed have

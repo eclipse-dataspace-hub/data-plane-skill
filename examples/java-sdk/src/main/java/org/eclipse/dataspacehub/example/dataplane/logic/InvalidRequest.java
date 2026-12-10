@@ -1,6 +1,8 @@
 package org.eclipse.dataspacehub.example.dataplane.logic;
 
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.dataplane.domain.Result;
 import org.eclipse.dataplane.domain.dataflow.DataFlow;
 
@@ -11,7 +13,8 @@ import java.net.URI;
  *
  * <p>SDK 1.2.1's {@code ExceptionMapper} returns any JAX-RS {@code WebApplicationException} unchanged but maps every
  * other action failure to HTTP 500, and the mapper cannot be replaced or extended. Actions therefore use the JAX-RS
- * {@link BadRequestException} to signal HTTP 400; other failures (e.g. an unavailable backend) remain HTTP 500.
+ * {@link BadRequestException} to signal HTTP 400 and a {@link ClientErrorException} with status 409 for requests that
+ * conflict with a stored flow; other failures (e.g. an unavailable backend) remain HTTP 500.
  */
 final class InvalidRequest {
 
@@ -31,8 +34,20 @@ final class InvalidRequest {
         return Result.failure(new BadRequestException(message, cause));
     }
 
+    /**
+     * Signals that the request conflicts with the stored flow, for example a start for an existing flow. The
+     * specification requires a 4xx code but does not prescribe which one (Q-05); the example uses 409.
+     */
+    static Result<DataFlow> conflict(String message) {
+        return Result.failure(new ClientErrorException(message, Response.Status.CONFLICT));
+    }
+
+    static Result<DataFlow> finalState(DataFlow.State state) {
+        return conflict("Data flow is already " + state + " and cannot change its state");
+    }
+
     static boolean hasSupportedProfile(DataFlow dataFlow) {
-        return dataFlow.getProfile() != null && (dataFlow.isPull() || dataFlow.isPush());
+        return dataFlow.getProfile() != null && EndpointTypes.PROFILES.contains(dataFlow.getProfile());
     }
 
     static Result<DataFlow> unsupportedProfile(DataFlow dataFlow) {

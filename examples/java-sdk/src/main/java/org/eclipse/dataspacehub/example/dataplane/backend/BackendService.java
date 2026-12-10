@@ -8,6 +8,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
@@ -35,6 +37,7 @@ public final class BackendService implements AutoCloseable {
     private final URI pullEndpoint;
     private final URI pushEndpoint;
     private final long delayMillis;
+    private final Set<String> active = ConcurrentHashMap.newKeySet();
     private final System.Logger logger = System.getLogger(getClass().getName());
     private volatile Consumer<String> completed = id -> {
         throw new IllegalStateException("Completion listener not configured");
@@ -104,7 +107,18 @@ public final class BackendService implements AutoCloseable {
         if (closed) {
             throw new IllegalStateException("Backend is closed");
         }
+        active.add(job.id());
         worker.execute(() -> transfer(job.id(), httpRequest));
+    }
+
+    /**
+     * Cancels the transfer with the given ID. A transfer that has not sent its HTTP request yet is skipped; for a
+     * transfer in progress, the request runs to its end. In both cases, no result is reported.
+     *
+     * @return whether an unfinished transfer was cancelled
+     */
+    public boolean cancel(String id) {
+        return id != null && active.remove(id);
     }
 
     /**
@@ -119,15 +133,16 @@ public final class BackendService implements AutoCloseable {
         if (closed) {
             throw new IllegalStateException("Backend is closed");
         }
+        active.add(id);
         worker.execute(() -> {
             try {
                 Thread.sleep(delayMillis);
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
-                reportFailure(id, error);
+                failUnlessCancelled(id, error);
                 return;
             }
-            reportFailure(id, new IllegalStateException(reason));
+            failUnlessCancelled(id, new IllegalStateException(reason));
         });
     }
 
@@ -135,6 +150,9 @@ public final class BackendService implements AutoCloseable {
         try {
             // Simulate transfer latency before HTTP; this is NOT an SDK persistence or signaling ordering guarantee.
             Thread.sleep(delayMillis);
+            if (!active.contains(id)) {
+                return;
+            }
             // The default discarding handler consumes the entire response, including downloaded pull data.
             var response = client.send(request, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
@@ -142,16 +160,25 @@ public final class BackendService implements AutoCloseable {
             }
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            reportFailure(id, error);
+            failUnlessCancelled(id, error);
             return;
         } catch (IOException error) {
-            reportFailure(id, error);
+            failUnlessCancelled(id, error);
+            return;
+        }
+        if (!active.remove(id)) {
             return;
         }
         try {
             completed.accept(id);
         } catch (RuntimeException error) {
             logger.log(System.Logger.Level.ERROR, "Completion listener failed for " + id, error);
+            reportFailure(id, error);
+        }
+    }
+
+    private void failUnlessCancelled(String id, Throwable error) {
+        if (active.remove(id)) {
             reportFailure(id, error);
         }
     }

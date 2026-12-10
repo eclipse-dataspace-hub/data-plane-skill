@@ -108,7 +108,8 @@ DataAddresses follow the HTTP profile (DPS-HTTP-002 to DPS-HTTP-008) and the ref
   `endpoint` set to its pull source URL.
 - Push: the consumer returns the address in its PREPARED response to `/dataflows/prepare` (DPS-HTTP-008), with
   `endpoint` set to its push sink URL.
-- `authorization` and `authType` are optional, as described in DPS-HTTP-005.
+- `authorization` and `authType` are optional, as described in DPS-HTTP-005. An address without properties omits
+  `endpointProperties` rather than sending an empty list or `null` (DPS-EXT-003).
 - `endpoint` uses HTTPS, and a receiving data plane rejects an address that does not (DPS-HTTP-003, DPS-HTTP-004). Plain
   HTTP on loopback addresses is a development-only deviation from the profile; an example that allows it must make it
   an explicit opt-in and document it as non-conformant.
@@ -124,6 +125,10 @@ DataAddresses follow the HTTP profile (DPS-HTTP-002 to DPS-HTTP-008) and the ref
 Completion is reported with the completed callback (DPS-CB-004) by the role described in DPS-SEQ-004, and received
 through `/dataflows/:id/completed` (DPS-API-019). Errors are reported with the errored callback (DPS-CB-005). Where an
 SDK or component does not report completion itself, the example documents which part does.
+
+A data flow terminated through `/dataflows/:id/terminate` before its transfer finished stops the transfer where
+possible and reports no result (DPS-CON-004, DPS-API-017). A COMPLETED or TERMINATED flow does not change its state
+(DPS-STM-008).
 
 ## Conformance of examples
 

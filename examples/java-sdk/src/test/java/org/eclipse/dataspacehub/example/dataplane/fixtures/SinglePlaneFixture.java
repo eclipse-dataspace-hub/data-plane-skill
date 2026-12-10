@@ -22,7 +22,13 @@ import org.eclipse.dataspacehub.example.dataplane.api.TransferController;
 import org.eclipse.dataspacehub.example.dataplane.backend.BackendService;
 import org.eclipse.dataspacehub.example.dataplane.config.ConfigProvider;
 import org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration;
-import org.eclipse.dataspacehub.example.dataplane.logic.*;
+import org.eclipse.dataspacehub.example.dataplane.logic.FlowStateLookup;
+import org.eclipse.dataspacehub.example.dataplane.logic.OnCompletedAction;
+import org.eclipse.dataspacehub.example.dataplane.logic.OnPrepareAction;
+import org.eclipse.dataspacehub.example.dataplane.logic.OnStartAction;
+import org.eclipse.dataspacehub.example.dataplane.logic.OnStartedAction;
+import org.eclipse.dataspacehub.example.dataplane.logic.OnTerminateAction;
+import org.eclipse.dataspacehub.example.dataplane.logic.OutcomeReporter;
 import org.eclipse.dataspacehub.example.dataplane.server.JettyManager;
 
 import java.io.IOException;
@@ -37,14 +43,22 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.*;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PULL_ENDPOINT_TYPE;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PUSH_ENDPOINT_TYPE;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * One data plane with the real SDK, the example's actions and the stand-in backend, served over HTTP, plus a
@@ -73,6 +87,7 @@ public final class SinglePlaneFixture implements AutoCloseable {
     public final String cpBase;
     private final String base;
     public final Dataplane plane;
+    private final OutcomeReporter reporter;
     public BackendService backend;
     private final JettyManager server = new JettyManager();
     private final HttpClient client = HttpClient.newHttpClient();
@@ -103,14 +118,18 @@ public final class SinglePlaneFixture implements AutoCloseable {
         try {
             var oauth = OAuthConfiguration.from(config(localValues));
             localProfile = oauth.authorizationProfile();
+            // The backend is created after the server starts, so the actions are created when they are called.
+            var states = FlowStateLookup.of(this::plane);
             plane = Dataplane.newInstance().id("synthetic-dataplane")
                     .endpoint(URI.create("http://localhost/synthetic-dataplane"))
                     .authorizationProfile(oauth.authorizationProfile())
                     .registerAuthorization(new Oauth2ClientCredentialsAuthorization(oauth.jwksUri()))
-                    .onPrepare(flow -> new OnPrepareAction(backend).action(flow))
-                    .onStart(flow -> new OnStartAction(backend).action(flow))
+                    .onPrepare(flow -> new OnPrepareAction(backend, states).action(flow))
+                    .onStart(flow -> new OnStartAction(backend, states).action(flow))
                     .onStarted(flow -> new OnStartedAction(backend).action(flow))
-                    .onCompleted(new OnCompletedAction()).onTerminate(new OnTerminateAction()).build();
+                    .onCompleted(new OnCompletedAction())
+                    .onTerminate(flow -> new OnTerminateAction(backend, states).action(flow)).build();
+            reporter = new OutcomeReporter(plane);
             plane.registerControlPlane(new ControlPlaneRegistrationMessage("controlplane", URI.create(cpBase),
                     new AuthorizationProfile("oauth2_client_credentials")
                             .withAttribute("tokenEndpoint", cpBase + "/peer-token")
@@ -130,11 +149,15 @@ public final class SinglePlaneFixture implements AutoCloseable {
         }
     }
 
+    private Dataplane plane() {
+        return plane;
+    }
+
     private void notifyOutcome(String id, Throwable failure) {
         try {
             // SDK actions enqueue work before saving the accepted request; do not race that save.
             assertTrue(accepted.await(10, TimeUnit.SECONDS), "SDK acceptance gate timed out");
-            var result = failure == null ? plane.notifyCompleted(id) : plane.notifyErrored(id, failure);
+            var result = failure == null ? reporter.completed(id) : reporter.errored(id, failure);
             outcomes.add(new Outcome(id, failure, result.failed() ? result.getException() : null));
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
@@ -226,6 +249,8 @@ public final class SinglePlaneFixture implements AutoCloseable {
         assertEquals(operation.equals("prepare") ? "PREPARED" : "STARTED", body.path("state").asText());
         assertEquals(id, body.path("dataFlowId").asText());
         assertFalse(body.path("messageId").asText().isBlank());
+        body.fieldNames().forEachRemaining(field -> assertFalse(body.get(field).isNull(), field + " must be omitted, not null"));
+        assertFalse(body.path("dataAddress").has("endpointProperties"), "Empty endpointProperties must be omitted");
         return body;
     }
 
@@ -256,7 +281,7 @@ public final class SinglePlaneFixture implements AutoCloseable {
 
     /** Creates an HTTP push or pull DataAddress for the given endpoint. */
     public static DataAddress address(String endpoint, boolean push) {
-        return new DataAddress(push ? HTTP_PUSH_ENDPOINT_TYPE : HTTP_PULL_ENDPOINT_TYPE, endpoint, List.of());
+        return new DataAddress(push ? HTTP_PUSH_ENDPOINT_TYPE : HTTP_PULL_ENDPOINT_TYPE, endpoint, null);
     }
 
     /**

@@ -47,4 +47,15 @@ dataspacetck.dps.dataplane.authorization=Bearer $token
 dataspacetck.dps.dataplane.provider.id=workshop-test-dataplane
 dataspacetck.dps.dataplane.counterparty.id=tck-counterparty
 PROPERTIES
+
+# The generic scenarios default to the profiles "http-pull" and "http-push"; the example accepts only the HTTP
+# profile's URIs, which it advertises in its registration.
+for scenario in P_PULL_01_01 P_PULL_01_02 P_PULL_02_01 P_PULL_02_02 P_PULL_04_01 \
+    C_PULL_01_01 C_PULL_01_02 C_PULL_02_01 C_PULL_02_02 C_PULL_03_01 C_PULL_04_01; do
+    echo "DP_${scenario}_PROFILE=https://w3id.org/dspace-sig/profile/http-pull" >> /etc/tck/config.properties
+done
+for scenario in P_PUSH_01_01 P_PUSH_01_02 P_PUSH_02_01 P_PUSH_02_02 P_PUSH_03_01 P_PUSH_04_01 \
+    C_PUSH_01_01 C_PUSH_01_02 C_PUSH_02_01 C_PUSH_02_02 C_PUSH_03_01 C_PUSH_04_01; do
+    echo "DP_${scenario}_PROFILE=https://w3id.org/dspace-sig/profile/http-push" >> /etc/tck/config.properties
+done
 echo "TCK configuration written"

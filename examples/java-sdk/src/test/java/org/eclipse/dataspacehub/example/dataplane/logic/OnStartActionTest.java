@@ -1,6 +1,7 @@
 package org.eclipse.dataspacehub.example.dataplane.logic;
 
 import org.eclipse.dataplane.domain.DataAddress;
+import org.eclipse.dataplane.domain.dataflow.DataFlow;
 import org.eclipse.dataspacehub.example.dataplane.backend.BackendService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -11,15 +12,28 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 
-import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.*;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.NO_STORED_FLOW;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.SINK;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.SOURCE;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.address;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.assertConflict;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.assertFailure;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.assertSuccess;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.flow;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.storedFlow;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PULL_ENDPOINT_TYPE;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PUSH_ENDPOINT_TYPE;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 class OnStartActionTest {
     private final BackendService backend = mock(BackendService.class);
-    private final OnStartAction action = new OnStartAction(backend);
+    private final OnStartAction action = new OnStartAction(backend, NO_STORED_FLOW);
 
     @Nested
     class Push {
@@ -61,7 +75,7 @@ class OnStartActionTest {
 
         @Test
         void action_nonHttpsEndpointWithHttpsRequired_shouldBeRejectedWithoutWork() {
-            var httpsOnly = new OnStartAction(backend, true);
+            var httpsOnly = new OnStartAction(backend, NO_STORED_FLOW, true);
 
             assertFailure(httpsOnly.action(flow(HTTP_PUSH_ENDPOINT_TYPE, address("http://receiver.example/data", true))),
                     InvalidRequest.HTTPS_REQUIRED);
@@ -72,7 +86,7 @@ class OnStartActionTest {
         void action_httpsEndpointWithHttpsRequired_shouldSubmitJob() {
             var flow = flow(HTTP_PUSH_ENDPOINT_TYPE, address(SINK.toString(), true));
 
-            assertSuccess(new OnStartAction(backend, true).action(flow), flow);
+            assertSuccess(new OnStartAction(backend, NO_STORED_FLOW, true).action(flow), flow);
 
             verify(backend).submit(new BackendService.Job(flow.getId(), BackendService.Direction.PUSH, SINK));
         }
@@ -102,9 +116,17 @@ class OnStartActionTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"unsupported", "https://w3id.org/dspace-sig/profile/http-pull/"})
+    @ValueSource(strings = {"unsupported", "http-pull", "https://w3id.org/dspace-sig/profile/http-pull/"})
     void action_unsupportedProfile_shouldBeRejectedWithoutWork(String profile) {
         assertFailure(action.action(flow(profile, address(SINK.toString(), true))), "Invalid flow type: " + profile);
+        verifyNoInteractions(backend);
+    }
+
+    @Test
+    void action_existingFlow_shouldBeRejectedAsConflictWithoutWork() {
+        var existing = new OnStartAction(backend, storedFlow(DataFlow.State.STARTED));
+
+        assertConflict(existing.action(flow(HTTP_PUSH_ENDPOINT_TYPE, address(SINK.toString(), true))));
         verifyNoInteractions(backend);
     }
 }

@@ -61,8 +61,8 @@ Source paths are relative to `src/main/java/org/eclipse/dataspacehub/example/dat
 
 | Area | Classes | Responsibility |
 | --- | --- | --- |
-| Wiring | `DataplaneApplication` | Configures the SDK `Dataplane` (OAuth, profiles, actions), registers controllers, forwards backend completion and errors to `notifyCompleted`/`notifyErrored`, and optionally registers at a control plane. |
-| Signaling actions | `logic/OnPrepareAction`, `OnStartAction`, `OnStartedAction`, `OnCompletedAction`, `OnTerminateAction`; `InvalidRequest`, `EndpointTypes` | Application-owned part of each signaling message: validate DataAddresses, return the sink or source address, submit transfer jobs. Invalid input becomes HTTP 400. |
+| Wiring | `DataplaneApplication` | Configures the SDK `Dataplane` (OAuth, profiles, actions), registers controllers, forwards backend completion and errors to `OutcomeReporter`, and optionally registers at a control plane. |
+| Signaling actions | `logic/OnPrepareAction`, `OnStartAction`, `OnStartedAction`, `OnCompletedAction`, `OnTerminateAction`; `InvalidRequest`, `EndpointTypes`, `FlowStateLookup`, `OutcomeReporter` | Application-owned part of each signaling message: validate DataAddresses, return the sink or source address, submit and cancel transfer jobs, and report backend results. Invalid input becomes HTTP 400; requests that conflict with the stored flow become HTTP 409. |
 | Backend execution | `backend/BackendService`, `api/TransferController` | Runs push and pull HTTP transfers against the [stand-in backend](../../docs/stand-in-backend.md) and serves its endpoints. Independent of the SDK. |
 | Configuration | `config/ConfigProvider`, `PropertiesReader`, `OAuthConfiguration`, `TlsConfiguration`, `HttpsRequirement` | Reads properties and environment variables; validates the OAuth, TLS and HTTPS-address configuration. |
 | HTTP server | `server/JettyManager`, `ObjectMapperProvider` | Hosts the SDK controllers and `TransferController` in Jetty/Jersey, over HTTP or, if configured, HTTPS. |
@@ -108,7 +108,7 @@ returns success without submitting a job. The SDK sets/saves STARTED after the a
 Both acknowledge synchronously without waiting for the transfer. The specification makes the
 `dataAddress` of a started notification optional, so a pull consumer also accepts a notification
 without one (**200 / STARTED**); having nothing to fetch, it asks the backend to report the transfer
-as failed, which leads to an `errored` callback and TERMINATED.
+as failed, which leads to an `errored` callback. `OnTerminateAction` cancels the flow's backend job.
 
 Invalid input is rejected with **HTTP 400**: an unsupported or missing profile, a pull `/start`
 carrying a DataAddress (DPS-API-009), a missing, foreign-typed or malformed push address on `/start`,
@@ -118,16 +118,26 @@ replaced. The actions therefore return `jakarta.ws.rs.BadRequestException` (see 
 other failures, such as a closed backend, remain HTTP 500. No prepared/started
 callbacks or asynchronous setup modes are used.
 
+Requests that conflict with the stored flow are rejected with **HTTP 409**, using a JAX-RS `ClientErrorException`.
+The SDK does not check the stored flow itself: it would replace an existing flow on prepare or start, and change the
+state of a COMPLETED or TERMINATED flow on started, completed or terminate. The actions therefore look up the stored
+state through `FlowStateLookup` and reject a prepare or start for an existing flow (DPS-API-007), and a started,
+completed or terminate message for a flow in a final state (DPS-STM-008). The specification requires a 4xx code for
+these cases but does not name one, and leaves a repeated prepare open (Q-05); 409 and the rejection of a repeated
+prepare are the example's interpretation.
+
 `BackendService` has one worker. Before each HTTP request it sleeps **100 ms** to
 simulate backend work. Tests can configure a shorter delay. It POSTs the fixed payload
 for push or GETs and discards the downloaded response for pull. It consumes the full
 response before reporting success; non-2xx or I/O failures report only error.
 `submitFailure` accepts a transfer that cannot run and reports it as an error after the same delay.
 
-In `DataplaneApplication`, `backend.onCompleted` is wired to SDK `notifyCompleted`,
-and `backend.onErrored` to SDK `notifyErrored`. Only push providers and pull consumers
-submit transfer jobs and originate these callbacks. Transfer and notification failures
-are logged. Failed completion notification triggers an error-report attempt, except
+In `DataplaneApplication`, `backend.onCompleted` and `backend.onErrored` are wired to `OutcomeReporter`, which
+calls SDK `notifyCompleted` and `notifyErrored`. Only push providers and pull consumers
+submit transfer jobs and originate these callbacks. A result for a flow that is already COMPLETED or TERMINATED,
+for example after a terminate message, is logged and not reported. Termination cancels the flow's backend job: a job
+that has not sent its HTTP request yet is skipped, and the result of a request in progress is not reported. Transfer
+and notification failures are logged. Failed completion notification triggers an error-report attempt, except
 when interrupted; interrupts are preserved. Failed error reports are logged, not retried.
 An asynchronous failure cannot change an already returned HTTP 200 into an error.
 
@@ -220,7 +230,7 @@ of scope for this example.
 compatibility alias for `test`; the old main-based harness is removed.
 
 Test methods are named `<action or method>_<test case>_<expected result>`, for example
-`action_nullProfile_shouldBeRejectedWithoutWork` or `transfer_backendFailureDuringPush_shouldTerminateDataFlow`.
+`action_nullProfile_shouldBeRejectedWithoutWork` or `transfer_backendFailureDuringPush_shouldReportError`.
 The action unit tests and `TransferIntegrationTest` group push- and pull-specific tests in `@Nested` `Push` and `Pull`
 classes; tests that apply to both, such as profile validation, stay in the outer class. Each test class covers one
 concern only: for example, `OAuthIntegrationTest` asserts tokens and credentials, while `TransferIntegrationTest`
@@ -230,7 +240,7 @@ asserts the transfer and its lifecycle.
   `OnCompletedActionTest`, and `OnTerminateActionTest` are isolated unit tests.
   Mockito mocks the final backend without HTTP or worker threads; no production
   interface redesign is needed. Tests cover returned addresses, exact jobs, rejected input
-  without unintended work, and the current completed/terminate no-ops.
+  without unintended work, conflicts with the stored flow, and the cancellation of backend jobs on terminate.
 - `ConfigurationTest` is a unit test of the fail-fast OAuth, TLS and HTTPS-address configuration.
 - `OAuthIntegrationTest` exercises real SDK controllers with generated signed JWTs and
   covers the OAuth configuration advertised at registration, inbound token validation and the outbound **peer** client
@@ -238,15 +248,19 @@ asserts the transfer and its lifecycle.
   unknown-CP tokens are rejected on prepare. Known SDK limitations are documented in the
   [requirements ledger](docs/requirements-ledger.md), not asserted by tests.
 - `SignalingStatusIntegrationTest` checks HTTP status codes through the real SDK controllers:
-  400 for invalid input without persisting or changing flows, and 500 for an unavailable backend.
+  400 for invalid input without persisting or changing flows, 409 for prepare or start of an existing flow and for
+  completed or terminate on a completed flow, and 500 for an unavailable backend.
 - `HttpsIntegrationTest` generates a self-signed certificate with `keytool` for each run, transfers push and pull
   over HTTPS, and checks that plain HTTP is not served. The action unit tests cover the rejection of non-HTTPS
   addresses.
 - `TransferIntegrationTest` covers each role through the real SDK controllers: provider push and consumer pull
-  transfer to or from the data plane's own stand-in endpoints and end with a `completed` or, on failure, `errored`
-  callback and the matching persisted state; consumer push and provider pull return their address without a
-  backend job. A pull `/started` without DataAddress returns 200 and then terminates via `errored`. Interaction
-  with a separate counterpart is exercised by the TCK, not locally.
+  transfer to or from the data plane's own stand-in endpoints and end with a `completed` callback and COMPLETED
+  state or, on failure, an `errored` callback; consumer push and provider pull return their address without a
+  backend job. A pull `/started` without DataAddress returns 200 and then reports `errored`, and a flow terminated
+  before its backend result sends no callback. The state after `errored` is not asserted, because the SDK sets
+  TERMINATED, which the specification does not prescribe (see DPS-CB-006 in the
+  [requirements ledger](docs/requirements-ledger.md#dps-cb-006)). Interaction with a separate counterpart is exercised
+  by the TCK, not locally.
 
 Test dependencies are listed in [Versions and prerequisites](#2-versions-and-prerequisites).
 Nimbus 10.10 remains the SDK runtime dependency exposed to test compilation.
@@ -528,8 +542,9 @@ reach the OAuth server as `sut:8080`.
 The shared compose file sets everything else as `DATASPACETCK_*` environment variables, which take precedence over
 the file: the data-plane test package, `local.connector=false`, listener `0.0.0.0:8083`, the callback address
 `http://tck:8083` and `ansi=false`. This guarantees that the full suite runs. Per-scenario parameters of the pinned
-tests (`DP_<class>_<NN>_<NN>_AGREEMENTID`, `_DATASETID`, `_PROFILE`) can be added to the file in `setup.sh`; none are
-needed for this example.
+tests (`DP_<class>_<NN>_<NN>_AGREEMENTID`, `_DATASETID`, `_PROFILE`) can be added to the file in `setup.sh`. The
+example sets `_PROFILE` for the base pull and push scenarios to the HTTP profile URIs, because it accepts only the
+profiles it advertises; see [known TCK issue 3](../../tck/scenario-map.md#known-tck-issues).
 
 **Options** (environment variables of `./tck/run-tck.sh`):
 
@@ -557,7 +572,8 @@ untested.
 #### Running against a SUT outside Compose
 
 To test a SUT started separately, for example from an IDE, run the TCK image directly and evaluate its output with
-the shared script. All configuration is passed as environment variables, so no credential file is needed. The
+the shared script. The connection settings and the token are passed as environment variables, so no credential file
+is needed; the per-scenario profile parameters, which the TCK reads only from its properties file, are mounted. The
 following reproduces the [recorded result](#recorded-tck-result) on Linux. Run all commands from
 `examples/java-sdk`; use two terminals, because the SUT runs in the foreground.
 
@@ -617,8 +633,16 @@ and the properties written by `setup`, with the shared address instead of Compos
 published on the host so that the SUT can reach the registered callback `endpoint`.
 
 ```bash
-mkdir -p build/reports/tck
-docker run --rm -p 8083:8083 \
+mkdir -p build/reports/tck build/tck
+for scenario in P_PULL_01_01 P_PULL_01_02 P_PULL_02_01 P_PULL_02_02 P_PULL_04_01 \
+    C_PULL_01_01 C_PULL_01_02 C_PULL_02_01 C_PULL_02_02 C_PULL_03_01 C_PULL_04_01; do
+    echo "DP_${scenario}_PROFILE=https://w3id.org/dspace-sig/profile/http-pull"
+done > build/tck/config.properties
+for scenario in P_PUSH_01_01 P_PUSH_01_02 P_PUSH_02_01 P_PUSH_02_02 P_PUSH_03_01 P_PUSH_04_01 \
+    C_PUSH_01_01 C_PUSH_01_02 C_PUSH_02_01 C_PUSH_02_02 C_PUSH_03_01 C_PUSH_04_01; do
+    echo "DP_${scenario}_PROFILE=https://w3id.org/dspace-sig/profile/http-push"
+done >> build/tck/config.properties
+docker run --rm -p 8083:8083 -v "$PWD/build/tck:/etc/tck:ro" \
   -e DATASPACETCK_TEST_PACKAGE=org.eclipse.dataspacetck.dps.verification.dataplane \
   -e DATASPACETCK_DPS_LOCAL_CONNECTOR=false \
   -e DATASPACETCK_HOST=0.0.0.0 -e DATASPACETCK_PORT=8083 -e DATASPACETCK_ANSI=false \
@@ -645,15 +669,16 @@ This output is not redacted; review it before sharing.
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-11-30 |
+| Date | 2026-12-09 |
 | Platform | Linux x86_64, Docker with Compose |
 | Versions | Java SDK `v1.2.1`, TCK image `eclipsedataspacetck/dps-tck-runtime:1.3.3`, `ghcr.io/navikt/mock-oauth2-server:7.0.2` |
 | Execution | `./tck/run-tck.sh`; equally with [a SUT outside Compose](#running-against-a-sut-outside-compose) |
-| Non-default TCK parameters | None |
+| Non-default TCK parameters | `DP_<scenario>_PROFILE` for the base `DP_P_PULL`, `DP_C_PULL`, `DP_P_PUSH` and `DP_C_PUSH` scenarios, set to the HTTP profile URIs `https://w3id.org/dspace-sig/profile/http-pull` and `…/http-push` in [`setup.sh`](tck/setup.sh). The defaults `http-pull` and `http-push` are not the profile URIs the example advertises, and it rejects unadvertised profiles (DPS-MSG-010). |
 | Result | **8 of 28** passed |
 
-The run followed changes that accept pull started notifications without DataAddress and return HTTP 400 for invalid
-input (an earlier run the same day passed 6). Failures are documented gaps, not filtered out. Causes marked *inferred*
+The run followed changes that reject requests conflicting with the stored flow with HTTP 409, omit null fields and
+empty `endpointProperties` from responses, and accept only the advertised profile URIs; the result is unchanged from
+the previous run on 2026-11-30, except for the failure message of `DP_P_HTTP_PULL`. Failures are documented gaps, not filtered out. Causes marked *inferred*
 come from reading the code, because SDK 1.2.1 returns failed actions as an HTML error response without logging the
 cause. Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-results).
 
@@ -664,7 +689,7 @@ cause. Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-
 | `DP_P_PULL`, `DP_C_PULL`, `DP_C_PUSH` 02-01, 02-02 | Failed | Implementation defect | HTTP 500 on `/suspend`: no `onSuspend` handler (suspension/resumption is not implemented). |
 | `DP_C_PULL` 03-01 | Failed | TCK/specification conflict | Timeout waiting for the `completed` callback. The TCK sends no `dataAddress` and expects the consumer to complete the pull transfer anyway; the example deliberately treats a pull without source address as failed and sends `errored` instead (the TCK answers it with 404, so the flow stays STARTED). The specification does not define what a consumer transfers without a source address; this is an open conflict between the TCK and the example's design. |
 | `DP_P_PUSH` 01-01, 01-02, 02-01, 02-02, 03-01 | Failed | TCK/specification conflict | HTTP 400 on `/start`: the TCK's push start address does not conform to the HTTP profile, so the example rejects it by design. See [Provider push and the TCK](#provider-push-and-the-tck). |
-| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | Failed | Unsupported optional feature | `authType must be bearer`: the pull address carries no access token (optional, DPS-HTTP-005), and the optional Token Renewal profile is not implemented. The TCK requires both; see [known TCK issue 6](../../tck/scenario-map.md#known-tck-issues). |
+| `DP_P_HTTP_PULL` 01-01, 02-01, 02-02 | Failed | Unsupported optional feature | `[endpointProperties] Expecting actual not to be null`: the pull address carries no access token (optional, DPS-HTTP-005) and therefore no `endpointProperties`, and the optional Token Renewal profile is not implemented. The TCK requires both; see [known TCK issue 6](../../tck/scenario-map.md#known-tck-issues). |
 | `DP_C_HTTP_PULL` 02-01 | Failed | TCK/specification conflict | The consumer accepts an http-pull DataAddress without Token Renewal properties, which the HTTP profile allows; the TCK expects a rejection ([known TCK issue 6](../../tck/scenario-map.md#known-tck-issues)). |
 
 Missing handlers (suspension) still produce HTTP 500.
@@ -784,8 +809,8 @@ is not patched here, and callback/claim failure coverage is not full conformance
 
 ### Other limitations
 
-Jobs and callbacks share one worker, with no durable queue, restart recovery, callback
-retry, or cancellation on termination. Quiesce callers before shutdown; closing drains
+Jobs and callbacks share one worker, with no durable queue, restart recovery or callback
+retry. Termination does not abort an HTTP request in progress; it only suppresses its result. Quiesce callers before shutdown; closing drains
 accepted jobs before stopping the HTTP server. HTTP connection/request timeouts do not
 bound stalled response-body consumption, and SDK callback HTTP has no normal-operation
 timeout. A stalled backend or control plane can block later jobs and shutdown.

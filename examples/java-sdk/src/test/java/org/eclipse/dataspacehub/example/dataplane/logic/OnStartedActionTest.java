@@ -1,10 +1,12 @@
 package org.eclipse.dataspacehub.example.dataplane.logic;
 
 import org.eclipse.dataplane.domain.DataAddress;
+import org.eclipse.dataplane.domain.dataflow.DataFlow;
 import org.eclipse.dataspacehub.example.dataplane.backend.BackendService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -12,11 +14,19 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.net.URI;
 import java.util.List;
 
-import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.*;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.SOURCE;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.address;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.assertConflict;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.assertFailure;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.assertSuccess;
+import static org.eclipse.dataspacehub.example.dataplane.logic.ActionTestSupport.flow;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PULL_ENDPOINT_TYPE;
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PUSH_ENDPOINT_TYPE;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 class OnStartedActionTest {
     private final BackendService backend = mock(BackendService.class);
@@ -106,9 +116,16 @@ class OnStartedActionTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"unsupported", "https://w3id.org/dspace-sig/profile/http-push/"})
+    @ValueSource(strings = {"unsupported", "http-pull", "https://w3id.org/dspace-sig/profile/http-push/"})
     void action_unsupportedProfile_shouldBeRejectedWithoutWork(String profile) {
         assertFailure(action.action(flow(profile, address(SOURCE.toString(), false))), "Invalid flow type: " + profile);
+        verifyNoInteractions(backend);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DataFlow.State.class, names = {"COMPLETED", "TERMINATED"})
+    void action_flowInFinalState_shouldBeRejectedAsConflictWithoutWork(DataFlow.State state) {
+        assertConflict(action.action(flow(HTTP_PULL_ENDPOINT_TYPE, address(SOURCE.toString(), false), state)));
         verifyNoInteractions(backend);
     }
 }

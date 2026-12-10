@@ -10,8 +10,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Map;
 
-import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.JSON;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.PULL;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.PUSH;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.bearer;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.claims;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.message;
+import static org.eclipse.dataspacehub.example.dataplane.fixtures.SinglePlaneFixture.take;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * OAuth 2.0 client credentials handling of the real SDK: advertised OAuth configuration, inbound token validation

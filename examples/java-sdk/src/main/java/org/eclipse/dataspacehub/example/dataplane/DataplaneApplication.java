@@ -9,11 +9,14 @@ import org.eclipse.dataspacehub.example.dataplane.config.ConfigProvider;
 import org.eclipse.dataspacehub.example.dataplane.config.HttpsRequirement;
 import org.eclipse.dataspacehub.example.dataplane.config.OAuthConfiguration;
 import org.eclipse.dataspacehub.example.dataplane.config.TlsConfiguration;
+import org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes;
+import org.eclipse.dataspacehub.example.dataplane.logic.FlowStateLookup;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnCompletedAction;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnPrepareAction;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnStartAction;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnStartedAction;
 import org.eclipse.dataspacehub.example.dataplane.logic.OnTerminateAction;
+import org.eclipse.dataspacehub.example.dataplane.logic.OutcomeReporter;
 import org.eclipse.dataspacehub.example.dataplane.api.TransferController;
 import org.eclipse.dataspacehub.example.dataplane.server.JettyManager;
 
@@ -76,21 +79,22 @@ public class DataplaneApplication {
                         "Data plane HTTP server failed", failure);
                 backend.close();
             });
-            dataplane = Dataplane.newInstance()
+            var states = FlowStateLookup.of(() -> dataplane);
+            var builder = Dataplane.newInstance()
                     .id(id)
                     .endpoint(URI.create(format("%s/v1/dataflows", url)))
                     .registerAuthorization(new Oauth2ClientCredentialsAuthorization(oauth.jwksUri()))
                     .authorizationProfile(oauth.authorizationProfile())
-                    .profile("https://w3id.org/dspace-sig/profile/http-push")
-                    .profile("https://w3id.org/dspace-sig/profile/http-pull")
-                    .onPrepare(new OnPrepareAction(backend))
-                    .onStart(new OnStartAction(backend, requireHttps))
+                    .onPrepare(new OnPrepareAction(backend, states))
+                    .onStart(new OnStartAction(backend, states, requireHttps))
                     .onStarted(new OnStartedAction(backend, requireHttps))
                     .onCompleted(new OnCompletedAction())
-                    .onTerminate(new OnTerminateAction())
-                    .build();
-            backend.onCompleted(DataplaneApplication::notifyCompleted);
-            backend.onErrored(DataplaneApplication::notifyErrored);
+                    .onTerminate(new OnTerminateAction(backend, states));
+            EndpointTypes.PROFILES.forEach(builder::profile);
+            dataplane = builder.build();
+            var outcomes = new OutcomeReporter(dataplane);
+            backend.onCompleted(outcomes::completed);
+            backend.onErrored(outcomes::errored);
 
             jettyManager.configureServer(Integer.parseInt(port), path, tls);
             jettyManager.registerController(new DataPlaneSignalingApiController(dataplane));
@@ -119,52 +123,6 @@ public class DataplaneApplication {
             }
             throw failure;
         }
-    }
-
-    private static void notifyCompleted(String id) {
-        try {
-            var result = dataplane.notifyCompleted(id);
-            if (result.failed()) {
-                var failure = result.getException();
-                System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.ERROR,
-                        "Completion callback failed for " + id, failure);
-                if (!restoreInterrupt(failure)) {
-                    notifyErrored(id, failure);
-                }
-            }
-        } catch (RuntimeException failure) {
-            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.ERROR,
-                    "Completion callback threw for " + id, failure);
-            if (!restoreInterrupt(failure)) {
-                notifyErrored(id, failure);
-            }
-        }
-    }
-
-    private static void notifyErrored(String id, Throwable failure) {
-        try {
-            var result = dataplane.notifyErrored(id, failure);
-            if (result.failed()) {
-                restoreInterrupt(result.getException());
-                System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.ERROR,
-                        "Error callback failed for " + id, result.getException());
-            }
-        } catch (RuntimeException reportingError) {
-            restoreInterrupt(reportingError);
-            System.getLogger(DataplaneApplication.class.getName()).log(System.Logger.Level.ERROR,
-                    "Error callback threw for " + id, reportingError);
-        }
-    }
-
-    private static boolean restoreInterrupt(Throwable failure) {
-        // SDK Results may capture InterruptedException without restoring the thread flag.
-        for (var cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-                return true;
-            }
-        }
-        return Thread.currentThread().isInterrupted();
     }
 
     private static void doControlPlaneRegistration(ConfigProvider configProvider) {

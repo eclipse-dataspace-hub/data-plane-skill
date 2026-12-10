@@ -6,16 +6,18 @@ import org.eclipse.dataplane.domain.dataflow.DataFlow;
 import org.eclipse.dataplane.logic.OnPrepare;
 import org.eclipse.dataspacehub.example.dataplane.backend.BackendService;
 
-import java.util.List;
+import java.util.Objects;
 
 import static org.eclipse.dataspacehub.example.dataplane.logic.EndpointTypes.HTTP_PUSH_ENDPOINT_TYPE;
 
 public class OnPrepareAction implements OnPrepare {
 
     private final BackendService backend;
+    private final FlowStateLookup states;
 
-    public OnPrepareAction(BackendService backend) {
-        this.backend = backend;
+    public OnPrepareAction(BackendService backend, FlowStateLookup states) {
+        this.backend = Objects.requireNonNull(backend);
+        this.states = Objects.requireNonNull(states);
     }
 
     @Override
@@ -23,12 +25,17 @@ public class OnPrepareAction implements OnPrepare {
         if (!InvalidRequest.hasSupportedProfile(dataFlow)) {
             return InvalidRequest.unsupportedProfile(dataFlow);
         }
+        // The SDK would replace a stored flow. The specification leaves repeated prepare messages open (Q-05);
+        // the example rejects them, which also keeps final states unchanged (DPS-STM-008).
+        if (states.find(dataFlow.getId()).isPresent()) {
+            return InvalidRequest.conflict("Data flow " + dataFlow.getId() + " already exists");
+        }
         if (dataFlow.isPull()) {
             return Result.success(dataFlow);
         }
 
         dataFlow.setDataAddress(new DataAddress(HTTP_PUSH_ENDPOINT_TYPE,
-                backend.pushEndpoint().toString(), List.of()));
+                backend.pushEndpoint().toString(), null));
         return Result.success(dataFlow);
     }
 }
