@@ -3,7 +3,8 @@
 The instructional example in `examples/java-sdk` uses Java 21+ and the pinned Eclipse
 Dataplane SDK **1.3.0**. It transfers only the fixed JSON body of its
 [stand-in backend](#stand-in-backend); dataset IDs do not select real data. It is a synthetic development fixture,
-not a production data plane or control plane, and does **not** claim DPS conformance.
+not a production data plane or control plane, and does **not** claim DPS conformance; its ledger lists the
+[missing requirements](docs/requirements-ledger.md#conformance).
 
 The application registers the **unmodified SDK `DataPlaneSignalingApiController`**
 and uses **only the SDK default in-memory stores**. There are no store wrappers,
@@ -823,9 +824,10 @@ below before interpreting any result.
 
 SDK 1.3.0 verifies signatures against its constructor JWKS, requires `sub`, requires `iss` to equal the configured
 issuer and `aud` to contain the data plane ID; Nimbus's default temporal checks reject expired tokens with its
-default clock skew. It does **not** enforce all pinned-profile claims: `iat` and `exp` are not required, and there
-is no replay protection or strict Bearer-prefix validation. A single expected issuer and JWKS apply to all
-registered control planes. This incomplete enforcement is accepted for now, not conformance.
+default clock skew. It does **not** enforce all pinned-profile claims: `iat` and `exp` are not required (MUST), and
+there is no strict Bearer-prefix validation. A single expected issuer and JWKS apply to all registered control
+planes. This incomplete enforcement is accepted for now, not conformance. Replay detection with `jti`, a SHOULD, is
+not implemented; the reason is given under DPS-OAUTH-007 in the [ledger](docs/requirements-ledger.md#dps-oauth-007).
 No application claim validator or authorization framework has been added.
 
 The unmodified SDK controller authenticates every signaling route (prepare, start, status, started, completed,

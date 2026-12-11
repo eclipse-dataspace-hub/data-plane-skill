@@ -24,15 +24,15 @@ the person instructing the agent decides which versions it uses (see the [shared
 | Toolchain | Java 21 or higher (tested with Eclipse Temurin 25), Gradle wrapper 9.9.2; see [versions](java-sdk/README.md#2-versions-and-prerequisites) |
 | Signaling authorization | [`oauth2_client_credentials`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant) profile, chosen as a commonly used profile; mapped in the [requirements map](../docs/requirements-map.md#74-authorization-profile-oauth-2-client-credentials) |
 | Data path | [Stand-in HTTP backend](java-sdk/README.md#stand-in-backend): HTTP push and pull, both roles; HTTPS is optional and off by default (development-only deviation) |
-| Conformance | `./tck/run-tck.sh` with the [shared TCK setup](../tck/README.md); 8 of 28 scenarios pass ([gaps](java-sdk/README.md#recorded-tck-result)) |
+| Conformance | `./tck/run-tck.sh` with the [shared TCK setup](../tck/README.md); 8 of 28 scenarios pass ([gaps](java-sdk/README.md#recorded-tck-result)); not conformant ([missing requirements](java-sdk/docs/requirements-ledger.md#conformance)) |
 
 Notes:
 
 - The example uses synchronous preparation/startup only, SDK default in-memory stores, and does not implement
   suspension/resumption backend behavior. See its README for all limitations.
-- The SDK `v1.3.0`'s incomplete OAuth JWT claim enforcement (`iat` and `exp` not required, no replay detection) is
-  accepted for now. Do not treat that acceptance as profile conformance, or add a separate claim-validation
-  framework.
+- The SDK `v1.3.0`'s incomplete OAuth JWT claim enforcement (`iat` and `exp` not required) is accepted for now; `jti`
+  replay detection, a SHOULD, is not implemented for a stated reason. Do not treat that acceptance as profile
+  conformance, or add a separate claim-validation framework.
 
 ### Siglet
 
@@ -44,7 +44,7 @@ Notes:
 | Toolchain | Siglet: published container images; file sharing app: Java 25, Spring Boot 4.1.1; deployment: Kubernetes (JAD) |
 | Signaling authorization | Siglet's own JWT scheme, close to the receiver side of the `oauth2_token_exchange` profile; not `oauth2_client_credentials` ([details](siglet-file-sharing/README.md#signaling-authorization)) |
 | Data path | The file sharing app serves stored files from its own endpoint ([scope](siglet-file-sharing/README.md#data-path-scope)). Pull only, provider data path only |
-| Conformance | Local [TCK run](siglet-file-sharing/README.md#conformance-execution-and-evidence) of the unmodified Siglet image (`./tck/run-tck.sh`, shared [`tck`](../tck/README.md) setup): 9/28 passed, including all HTTP-profile pull scenarios. Covers Siglet only, not the file sharing app |
+| Conformance | Local [TCK run](siglet-file-sharing/README.md#conformance-execution-and-evidence) of the unmodified Siglet image (`./tck/run-tck.sh`, shared [`tck`](../tck/README.md) setup): 9/28 passed, including all HTTP-profile pull scenarios. Covers Siglet only, not the file sharing app. Not conformant ([missing requirements](siglet-file-sharing/docs/requirements-ledger.md#conformance)) |
 
 Notes:
 

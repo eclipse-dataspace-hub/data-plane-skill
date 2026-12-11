@@ -9,8 +9,8 @@ Baseline: signaling `v1.0-RC4`, Java SDK `v1.3.0`, TCK `v1.3.3`, profiles commit
 [shared baseline](../../../AGENTS.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
 Every requirement of the map has an entry below, with SDK support checked against the pinned SDK source. TCK
 evidence is mapped to requirement IDs through the shared [scenario map](../../../tck/scenario-map.md); see
-[TCK evidence by requirement](#tck-evidence-by-requirement). This ledger does not establish full compatibility or
-conformance against that baseline.
+[TCK evidence by requirement](#tck-evidence-by-requirement). The [Conformance](#conformance) chapter at the end
+states whether the example conforms to that baseline and what is missing.
 
 The example implements synthetic finite HTTP push and pull in both roles, with static unprotected endpoints.
 Suspension/resumption backend behavior is excluded from this example, not waived as a normative obligation.
@@ -23,104 +23,111 @@ the baseline changes.
 
 Use SDK support values `Handled`, `Partial`, `Application-owned`, or `Unresolved`. Use status values `Unresolved`,
 `Not applicable`, `Not implemented`, `Implemented but unverified`, `Partially verified`, or `Verified against the
-pinned baseline`. A verified entry needs evidence appropriate to the obligation, not merely a passing build. A
-partially verified entry names the parts that are not implemented or not covered by passing evidence. A not
-applicable entry states why the requirement's applicability condition does not hold.
+pinned baseline`. `Unresolved` marks a requirement whose assessment depends on an open question of the requirements
+map; the status values are defined in [AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). A verified
+entry needs evidence appropriate to the obligation, not merely a passing build. A partially verified entry names the
+parts that are not implemented or not covered by passing evidence. A not applicable entry states why the requirement's
+applicability condition does not hold.
 
-| Requirement | Status | Open gaps |
-| --- | --- | --- |
-| [DPS-CON-001](#dps-con-001) | Implemented but unverified | No TCK evidence |
-| [DPS-CON-002](#dps-con-002) | Implemented but unverified | No non-finite backend; no TCK evidence |
-| [DPS-CON-003](#dps-con-003) | Not applicable | – |
-| [DPS-CON-004](#dps-con-004) | Partially verified | Running request not aborted; pull source stays reachable |
-| [DPS-STM-001](#dps-stm-001) | Partially verified | SUSPENDED not supported |
-| [DPS-STM-002](#dps-stm-002) | Verified against the pinned baseline | – |
-| [DPS-STM-003](#dps-stm-003) | Verified against the pinned baseline | – |
-| [DPS-STM-004](#dps-stm-004) | Verified against the pinned baseline | – |
-| [DPS-STM-005](#dps-stm-005) | Not implemented | Suspension not implemented |
-| [DPS-STM-006](#dps-stm-006) | Unresolved | Timing and concurrency not covered |
-| [DPS-STM-007](#dps-stm-007) | Partially verified | PREPARED and SUSPENDED not covered |
-| [DPS-STM-008](#dps-stm-008) | Partially verified | Check and save not atomic |
-| [DPS-STM-009](#dps-stm-009) | Implemented but unverified | Static sink, not per flow |
-| [DPS-STM-010](#dps-stm-010) | Implemented but unverified | STARTED precedes actual sending |
-| [DPS-STM-011](#dps-stm-011) | Not applicable | Optional; not selected |
-| [DPS-STM-012](#dps-stm-012) | Partially verified | Terminate and completed not tested |
-| [DPS-STM-013](#dps-stm-013) | Verified against the pinned baseline | – |
-| [DPS-SEQ-001](#dps-seq-001) | Verified against the pinned baseline | – |
-| [DPS-SEQ-002](#dps-seq-002) | Partially verified | No passing TCK evidence |
-| [DPS-SEQ-003](#dps-seq-003) | Partially verified | HTTP-profile provider scenario fails |
-| [DPS-SEQ-004](#dps-seq-004) | Unresolved | No production sequencing |
-| [DPS-SEQ-005](#dps-seq-005) | Not implemented | Suspension not implemented |
-| [DPS-SEQ-006](#dps-seq-006) | Not implemented | Resumption not implemented |
-| [DPS-SEQ-007](#dps-seq-007) | Not implemented | Resumption not implemented |
-| [DPS-MSG-001](#dps-msg-001) | Implemented but unverified | Plain HTTP by default |
-| [DPS-MSG-002](#dps-msg-002) | Partially verified | Callback subpath not tested; registered endpoint form open (Q-11) |
-| [DPS-MSG-003](#dps-msg-003) | Partially verified | Input messageId not checked |
-| [DPS-MSG-004](#dps-msg-004) | Implemented but unverified | Requiredness not checked |
-| [DPS-MSG-005](#dps-msg-005) | Implemented but unverified | Requiredness not checked |
-| [DPS-MSG-006](#dps-msg-006) | Implemented but unverified | Requiredness not checked |
-| [DPS-MSG-007](#dps-msg-007) | Partially verified | Missing ID yields HTTP 500 |
-| [DPS-MSG-008](#dps-msg-008) | Implemented but unverified | Requiredness not checked |
-| [DPS-MSG-009](#dps-msg-009) | Implemented but unverified | Dataset not used to select data |
-| [DPS-MSG-010](#dps-msg-010) | Verified against the pinned baseline | – |
-| [DPS-MSG-011](#dps-msg-011) | Implemented but unverified | Claims not retained by the SDK |
-| [DPS-MSG-012](#dps-msg-012) | Implemented but unverified | No test |
-| [DPS-MSG-013](#dps-msg-013) | Implemented but unverified | No test |
-| [DPS-MSG-014](#dps-msg-014) | Verified against the pinned baseline | – |
-| [DPS-MSG-015](#dps-msg-015) | Partially verified | Unreached states; SDK enum mismatch |
-| [DPS-MSG-016](#dps-msg-016) | Verified against the pinned baseline | – |
-| [DPS-MSG-017](#dps-msg-017) | Verified against the pinned baseline | – |
-| [DPS-MSG-018](#dps-msg-018) | Partially verified | Unreached states as in DPS-MSG-015 |
-| [DPS-API-001](#dps-api-001) | Verified against the pinned baseline | – |
-| [DPS-API-002](#dps-api-002) | Not applicable | Optional asynchronous preparation not used |
-| [DPS-API-003](#dps-api-003) | Verified against the pinned baseline | – |
-| [DPS-API-004](#dps-api-004) | Partially verified | Push start lacks TCK evidence |
-| [DPS-API-005](#dps-api-005) | Not applicable | Optional asynchronous startup not used |
-| [DPS-API-006](#dps-api-006) | Partially verified | Push and HTTP pull not covered by the TCK |
-| [DPS-API-007](#dps-api-007) | Verified against the pinned baseline | – |
-| [DPS-API-008](#dps-api-008) | Partially verified | No passing TCK evidence |
-| [DPS-API-009](#dps-api-009) | Implemented but unverified | Not exercised by the TCK |
-| [DPS-API-010](#dps-api-010) | Partially verified | Suspension unsupported; TCK conflict |
-| [DPS-API-011](#dps-api-011) | Implemented but unverified | Not exercised by the TCK |
-| [DPS-API-012](#dps-api-012) | Implemented but unverified | Sink not tied to a flow |
-| [DPS-API-013](#dps-api-013) | Not implemented | Suspension not implemented |
-| [DPS-API-014](#dps-api-014) | Not implemented | Suspension not implemented |
-| [DPS-API-015](#dps-api-015) | Not implemented | Resumption not implemented |
-| [DPS-API-016](#dps-api-016) | Not implemented | Resumption not implemented |
-| [DPS-API-017](#dps-api-017) | Partially verified | Suspended flows; pull source stays reachable |
-| [DPS-API-018](#dps-api-018) | Implemented but unverified | No test |
-| [DPS-API-019](#dps-api-019) | Verified against the pinned baseline | – |
-| [DPS-API-020](#dps-api-020) | Partially verified | Client-error response not tested |
-| [DPS-CB-001](#dps-cb-001) | Verified against the pinned baseline | – |
-| [DPS-CB-002](#dps-cb-002) | Not applicable | Optional asynchronous preparation not used |
-| [DPS-CB-003](#dps-cb-003) | Not applicable | Optional asynchronous startup not used |
-| [DPS-CB-004](#dps-cb-004) | Implemented but unverified | Callback failure handling not tested |
-| [DPS-CB-005](#dps-cb-005) | Verified against the pinned baseline | – |
-| [DPS-CB-006](#dps-cb-006) | Not implemented | SDK sets TERMINATED on errored |
-| [DPS-CB-007](#dps-cb-007) | Not implemented | No transient-error handling |
-| [DPS-CB-008](#dps-cb-008) | Not applicable | – |
-| [DPS-REG-001](#dps-reg-001) | Implemented but unverified | No test |
-| [DPS-REG-002](#dps-reg-002) | Unresolved | Q-03 open |
-| [DPS-REG-003](#dps-reg-003) | Implemented but unverified | Peer input not fully validated |
-| [DPS-REG-004](#dps-reg-004) | Implemented but unverified | Registration endpoints unprotected |
-| [DPS-REG-005](#dps-reg-005) | Implemented but unverified | Value not asserted |
-| [DPS-REG-006](#dps-reg-006) | Implemented but unverified | Plain HTTP by default; endpoint form open (Q-11) |
-| [DPS-REG-007](#dps-reg-007) | Implemented but unverified | Value not asserted |
-| [DPS-REG-008](#dps-reg-008) | Not implemented | Empty labels array sent |
-| [DPS-REG-009](#dps-reg-009) | Partially verified | No deregistration; update untested |
-| [DPS-REG-010](#dps-reg-010) | Partially verified | HTTP registration not tested |
-| [DPS-REG-011](#dps-reg-011) | Partially verified | No HTTPS or presence check |
-| [DPS-REG-012](#dps-reg-012) | Not applicable | – |
-| [DPS-REG-013](#dps-reg-013) | Implemented but unverified | No HTTP test |
-| [DPS-REG-014](#dps-reg-014) | Implemented but unverified | No test |
-| [DPS-REG-015](#dps-reg-015) | Implemented but unverified | No test |
-| [DPS-EXT-001](#dps-ext-001) | Implemented but unverified | No schema validation; property serialization (DPS-EXT-004) |
-| [DPS-EXT-002](#dps-ext-002) | Implemented but unverified | `@type` not asserted |
-| [DPS-EXT-003](#dps-ext-003) | Partially verified | `DP_P_HTTP_PULL` fails for missing tokens |
-| [DPS-EXT-004](#dps-ext-004) | Not applicable | SDK writes `type`, not `@type` |
-| [DPS-EXT-005](#dps-ext-005) | Not applicable | – |
-| [DPS-EXT-006](#dps-ext-006) | Not applicable | – |
-| [DPS-EXT-007](#dps-ext-007) | Not applicable | – |
+The Basis column repeats the requirement's basis from the map. A status records implementation and evidence, not
+conformance: an unused MAY option is not applicable, an unmet SHOULD is not implemented with its reason stated, and
+only unmet MUST, MUST NOT, Contract or Schema requirements are conformance gaps (see
+[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure)).
+
+| Requirement | Basis | Status | Open gaps |
+| --- | --- | --- | --- |
+| [DPS-CON-001](#dps-con-001) | Contract | Implemented but unverified | No TCK evidence |
+| [DPS-CON-002](#dps-con-002) | Contract | Implemented but unverified | No non-finite backend; no TCK evidence |
+| [DPS-CON-003](#dps-con-003) | Contract | Not applicable | – |
+| [DPS-CON-004](#dps-con-004) | Contract | Partially verified | Running request not aborted; pull source stays reachable |
+| [DPS-STM-001](#dps-stm-001) | MUST | Partially verified | SUSPENDED not supported |
+| [DPS-STM-002](#dps-stm-002) | MUST | Verified against the pinned baseline | – |
+| [DPS-STM-003](#dps-stm-003) | MUST | Verified against the pinned baseline | – |
+| [DPS-STM-004](#dps-stm-004) | MUST | Verified against the pinned baseline | – |
+| [DPS-STM-005](#dps-stm-005) | MUST | Not implemented | Suspension not implemented |
+| [DPS-STM-006](#dps-stm-006) | MUST | Partially verified | Not implemented: coordination of completion with saving STARTED |
+| [DPS-STM-007](#dps-stm-007) | Contract / MAY | Partially verified | PREPARED and SUSPENDED not covered |
+| [DPS-STM-008](#dps-stm-008) | MUST NOT | Partially verified | Check and save not atomic |
+| [DPS-STM-009](#dps-stm-009) | Contract | Implemented but unverified | Static sink, not per flow |
+| [DPS-STM-010](#dps-stm-010) | Contract | Implemented but unverified | STARTED precedes actual sending |
+| [DPS-STM-011](#dps-stm-011) | MAY | Not applicable | Optional; not selected |
+| [DPS-STM-012](#dps-stm-012) | MUST | Partially verified | Terminate and completed not tested |
+| [DPS-STM-013](#dps-stm-013) | MAY | Verified against the pinned baseline | – |
+| [DPS-SEQ-001](#dps-seq-001) | Contract | Verified against the pinned baseline | – |
+| [DPS-SEQ-002](#dps-seq-002) | Contract | Partially verified | No passing TCK evidence |
+| [DPS-SEQ-003](#dps-seq-003) | Contract | Partially verified | HTTP-profile provider scenario fails |
+| [DPS-SEQ-004](#dps-seq-004) | Contract | Partially verified | Not implemented: completion ordered after STARTED |
+| [DPS-SEQ-005](#dps-seq-005) | Contract | Not implemented | Suspension not implemented |
+| [DPS-SEQ-006](#dps-seq-006) | Contract | Not implemented | Resumption not implemented |
+| [DPS-SEQ-007](#dps-seq-007) | Contract | Not implemented | Resumption not implemented |
+| [DPS-MSG-001](#dps-msg-001) | MUST | Partially verified | Not the default: plain HTTP unless TLS is configured |
+| [DPS-MSG-002](#dps-msg-002) | Contract | Unresolved | Registered endpoint form open (Q-11); callback subpath not tested |
+| [DPS-MSG-003](#dps-msg-003) | Contract / Schema | Unresolved | Rejecting a missing input `messageId` not specified (Q-05) |
+| [DPS-MSG-004](#dps-msg-004) | Contract / Schema | Unresolved | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-005](#dps-msg-005) | Contract / Schema | Unresolved | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-006](#dps-msg-006) | Contract / Schema | Unresolved | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-007](#dps-msg-007) | MUST / Schema | Unresolved | Missing ID yields HTTP 500; response not specified (Q-05) |
+| [DPS-MSG-008](#dps-msg-008) | Contract / Schema | Unresolved | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-009](#dps-msg-009) | Contract / Schema | Unresolved | Rejecting missing values not specified (Q-05); dataset not used to select data |
+| [DPS-MSG-010](#dps-msg-010) | Contract / Schema | Verified against the pinned baseline | – |
+| [DPS-MSG-011](#dps-msg-011) | Contract / Schema | Unresolved | Rejecting a missing value not specified (Q-05); claims not retained by the SDK |
+| [DPS-MSG-012](#dps-msg-012) | Contract / Schema | Implemented but unverified | No test |
+| [DPS-MSG-013](#dps-msg-013) | Contract / Schema | Implemented but unverified | No test |
+| [DPS-MSG-014](#dps-msg-014) | MUST / Schema | Verified against the pinned baseline | – |
+| [DPS-MSG-015](#dps-msg-015) | Contract / Schema | Partially verified | Unreached states; SDK enum mismatch |
+| [DPS-MSG-016](#dps-msg-016) | Contract / Schema | Verified against the pinned baseline | – |
+| [DPS-MSG-017](#dps-msg-017) | Contract / Schema | Verified against the pinned baseline | – |
+| [DPS-MSG-018](#dps-msg-018) | Contract / Schema | Partially verified | Unreached states as in DPS-MSG-015 |
+| [DPS-API-001](#dps-api-001) | Contract | Verified against the pinned baseline | – |
+| [DPS-API-002](#dps-api-002) | MUST | Not applicable | Optional asynchronous preparation not used |
+| [DPS-API-003](#dps-api-003) | MUST | Verified against the pinned baseline | – |
+| [DPS-API-004](#dps-api-004) | Contract | Partially verified | Push start lacks TCK evidence |
+| [DPS-API-005](#dps-api-005) | MUST | Not applicable | Optional asynchronous startup not used |
+| [DPS-API-006](#dps-api-006) | MUST | Partially verified | Push and HTTP pull not covered by the TCK |
+| [DPS-API-007](#dps-api-007) | MUST | Verified against the pinned baseline | – |
+| [DPS-API-008](#dps-api-008) | Contract / Schema | Partially verified | No passing TCK evidence |
+| [DPS-API-009](#dps-api-009) | MUST | Implemented but unverified | Not exercised by the TCK |
+| [DPS-API-010](#dps-api-010) | Contract / MUST | Partially verified | Suspension unsupported; TCK conflict |
+| [DPS-API-011](#dps-api-011) | Contract / Schema | Implemented but unverified | Not exercised by the TCK |
+| [DPS-API-012](#dps-api-012) | SHOULD / MAY | Implemented but unverified | Sink not tied to a flow |
+| [DPS-API-013](#dps-api-013) | Contract | Not implemented | Suspension not implemented |
+| [DPS-API-014](#dps-api-014) | Contract / Schema | Not implemented | Suspension not implemented |
+| [DPS-API-015](#dps-api-015) | Contract | Not implemented | Resumption not implemented |
+| [DPS-API-016](#dps-api-016) | Contract / Schema | Not implemented | Resumption not implemented |
+| [DPS-API-017](#dps-api-017) | Contract | Partially verified | Suspended flows; pull source stays reachable |
+| [DPS-API-018](#dps-api-018) | Contract / Schema | Implemented but unverified | No test |
+| [DPS-API-019](#dps-api-019) | Contract | Verified against the pinned baseline | – |
+| [DPS-API-020](#dps-api-020) | Contract | Partially verified | Client-error response not tested |
+| [DPS-CB-001](#dps-cb-001) | MUST | Verified against the pinned baseline | – |
+| [DPS-CB-002](#dps-cb-002) | Contract | Not applicable | Optional asynchronous preparation not used |
+| [DPS-CB-003](#dps-cb-003) | Contract | Not applicable | Optional asynchronous startup not used |
+| [DPS-CB-004](#dps-cb-004) | Contract | Implemented but unverified | Callback failure handling not tested |
+| [DPS-CB-005](#dps-cb-005) | Contract | Verified against the pinned baseline | – |
+| [DPS-CB-006](#dps-cb-006) | Contract | Not implemented | SDK sets TERMINATED on errored |
+| [DPS-CB-007](#dps-cb-007) | Note | Not implemented | No transient-error handling |
+| [DPS-CB-008](#dps-cb-008) | MAY / Contract | Not applicable | – |
+| [DPS-REG-001](#dps-reg-001) | Contract | Implemented but unverified | No test |
+| [DPS-REG-002](#dps-reg-002) | Unresolved conflict | Unresolved | Prose and schema conflict (Q-03) |
+| [DPS-REG-003](#dps-reg-003) | Contract / MAY / Schema | Implemented but unverified | Peer input not fully validated |
+| [DPS-REG-004](#dps-reg-004) | MAY / Contract | Implemented but unverified | Optional authorization not used; no test |
+| [DPS-REG-005](#dps-reg-005) | Contract / Schema | Implemented but unverified | Value not asserted |
+| [DPS-REG-006](#dps-reg-006) | Contract / Schema | Unresolved | Endpoint form open (Q-11); HTTPS as in DPS-MSG-001 |
+| [DPS-REG-007](#dps-reg-007) | Contract / Schema | Implemented but unverified | Value not asserted |
+| [DPS-REG-008](#dps-reg-008) | Contract / Schema | Unresolved | Empty `labels` array sent; prose and schema conflict (Q-03) |
+| [DPS-REG-009](#dps-reg-009) | Contract | Partially verified | No deregistration; update untested |
+| [DPS-REG-010](#dps-reg-010) | Contract / Schema | Partially verified | HTTP registration not tested |
+| [DPS-REG-011](#dps-reg-011) | Contract / Schema | Partially verified | No HTTPS or presence check |
+| [DPS-REG-012](#dps-reg-012) | MAY | Not applicable | – |
+| [DPS-REG-013](#dps-reg-013) | MAY / Contract | Implemented but unverified | No HTTP test |
+| [DPS-REG-014](#dps-reg-014) | Contract | Implemented but unverified | No test |
+| [DPS-REG-015](#dps-reg-015) | MUST / Contract | Implemented but unverified | No test |
+| [DPS-EXT-001](#dps-ext-001) | MUST | Implemented but unverified | No schema validation; property serialization (DPS-EXT-004) |
+| [DPS-EXT-002](#dps-ext-002) | Schema | Implemented but unverified | `@type` not asserted |
+| [DPS-EXT-003](#dps-ext-003) | Schema | Partially verified | `DP_P_HTTP_PULL` fails for missing tokens |
+| [DPS-EXT-004](#dps-ext-004) | Schema | Not applicable | SDK writes `type`, not `@type` |
+| [DPS-EXT-005](#dps-ext-005) | Schema | Not applicable | – |
+| [DPS-EXT-006](#dps-ext-006) | Schema | Not applicable | – |
+| [DPS-EXT-007](#dps-ext-007) | Schema | Not applicable | – |
 
 ### DPS-CON-001
 
@@ -726,40 +733,40 @@ HTTP-profile support; all entries are application-owned. HTTPS on the data path 
 serves plain HTTP and accepts `http://` addresses, logging a warning, so that local development and the TCK work
 without certificates.
 
-| Requirement | Status | Open gaps |
-| --- | --- | --- |
-| [DPS-HTTP-001](#dps-http-001) | Implemented but unverified | Advertised values not tested |
-| [DPS-HTTP-002](#dps-http-002) | Implemented but unverified | `DP_P_HTTP_PULL` 01-01 failed |
-| [DPS-HTTP-003](#dps-http-003) | Implemented but unverified | Plain HTTP by default |
-| [DPS-HTTP-004](#dps-http-004) | Implemented but unverified | `http://` accepted by default |
-| [DPS-HTTP-005](#dps-http-005) | Not implemented | No access tokens |
-| [DPS-HTTP-006](#dps-http-006) | Implemented but unverified | No unknown-property test |
-| [DPS-HTTP-007](#dps-http-007) | Implemented but unverified | HTTPS and tokens as in DPS-HTTP-003 to 005 |
-| [DPS-HTTP-008](#dps-http-008) | Implemented but unverified | HTTPS and tokens as in DPS-HTTP-003 to 005 |
-| [DPS-HTTP-009](#dps-http-009) | Implemented but unverified | No dedicated test |
-| [DPS-HTTP-010](#dps-http-010) | Unresolved | Addresses not validated against the schema |
-| [DPS-TR-001](#dps-tr-001) | Not applicable | Optional profile not used |
-| [DPS-TR-002](#dps-tr-002) | Not applicable | – |
-| [DPS-TR-003](#dps-tr-003) | Not applicable | Optional profile not used |
-| [DPS-TR-004](#dps-tr-004) | Not applicable | – |
-| [DPS-TR-005](#dps-tr-005) | Not implemented | No token renewal |
-| [DPS-TR-006](#dps-tr-006) | Not applicable | – |
-| [DPS-TR-007](#dps-tr-007) | Not applicable | Optional profile not used |
-| [DPS-TR-008](#dps-tr-008) | Not applicable | – |
-| [DPS-TR-009](#dps-tr-009) | Not applicable | Optional profile not used |
-| [DPS-TR-010](#dps-tr-010) | Not applicable | Optional profile not used |
-| [DPS-TR-011](#dps-tr-011) | Not applicable | Optional profile not used |
-| [DPS-ATC-001](#dps-atc-001) | Implemented but unverified | Tokens not presented (DPS-HTTP-005) |
-| [DPS-ATC-002](#dps-atc-002) | Not applicable | – |
-| [DPS-ATC-003](#dps-atc-003) | Not applicable | – |
-| [DPS-ATC-004](#dps-atc-004) | Not applicable | – |
-| [DPS-ATC-005](#dps-atc-005) | Not applicable | – |
-| [DPS-ATC-006](#dps-atc-006) | Not applicable | – |
-| [DPS-ATC-007](#dps-atc-007) | Not applicable | – |
-| [DPS-ATC-008](#dps-atc-008) | Not applicable | – |
-| [DPS-ATC-009](#dps-atc-009) | Not applicable | – |
-| [DPS-ATC-010](#dps-atc-010) | Not applicable | – |
-| [DPS-ATC-011](#dps-atc-011) | Not applicable | – |
+| Requirement | Basis | Status | Open gaps |
+| --- | --- | --- | --- |
+| [DPS-HTTP-001](#dps-http-001) | Contract / MUST NOT | Implemented but unverified | Advertised values not tested |
+| [DPS-HTTP-002](#dps-http-002) | MUST | Implemented but unverified | `DP_P_HTTP_PULL` 01-01 failed |
+| [DPS-HTTP-003](#dps-http-003) | MUST | Partially verified | Not the default: plain HTTP unless TLS is configured |
+| [DPS-HTTP-004](#dps-http-004) | MUST | Partially verified | Not the default: `http://` accepted unless HTTPS is required |
+| [DPS-HTTP-005](#dps-http-005) | Contract / MUST | Not implemented | No access tokens |
+| [DPS-HTTP-006](#dps-http-006) | MUST | Implemented but unverified | No unknown-property test |
+| [DPS-HTTP-007](#dps-http-007) | MUST | Partially verified | Not implemented: HTTPS by default and tokens (DPS-HTTP-003 to 005) |
+| [DPS-HTTP-008](#dps-http-008) | MUST | Partially verified | Not implemented: HTTPS by default and tokens (DPS-HTTP-003 to 005) |
+| [DPS-HTTP-009](#dps-http-009) | MUST NOT | Implemented but unverified | No dedicated test |
+| [DPS-HTTP-010](#dps-http-010) | Schema | Not implemented | Default `http://` endpoints fail the `https://` pattern |
+| [DPS-TR-001](#dps-tr-001) | MAY / MUST | Not applicable | Optional profile not used |
+| [DPS-TR-002](#dps-tr-002) | MUST | Not applicable | – |
+| [DPS-TR-003](#dps-tr-003) | MUST | Not applicable | Optional profile not used |
+| [DPS-TR-004](#dps-tr-004) | MUST | Not applicable | – |
+| [DPS-TR-005](#dps-tr-005) | SHOULD | Not implemented | No token renewal; reason stated |
+| [DPS-TR-006](#dps-tr-006) | MUST | Not applicable | – |
+| [DPS-TR-007](#dps-tr-007) | MUST | Not applicable | Optional profile not used |
+| [DPS-TR-008](#dps-tr-008) | SHOULD | Not applicable | – |
+| [DPS-TR-009](#dps-tr-009) | MUST / SHOULD | Not applicable | Optional profile not used |
+| [DPS-TR-010](#dps-tr-010) | MUST | Not applicable | Optional profile not used |
+| [DPS-TR-011](#dps-tr-011) | Schema | Not applicable | Optional profile not used |
+| [DPS-ATC-001](#dps-atc-001) | MUST / MUST NOT | Implemented but unverified | Tokens not presented (DPS-HTTP-005) |
+| [DPS-ATC-002](#dps-atc-002) | MUST / SHOULD / MAY | Not applicable | – |
+| [DPS-ATC-003](#dps-atc-003) | MUST | Not applicable | – |
+| [DPS-ATC-004](#dps-atc-004) | MUST | Not applicable | – |
+| [DPS-ATC-005](#dps-atc-005) | MUST | Not applicable | – |
+| [DPS-ATC-006](#dps-atc-006) | MAY / MUST / MUST NOT / SHOULD | Not applicable | – |
+| [DPS-ATC-007](#dps-atc-007) | MAY / MUST NOT | Not applicable | – |
+| [DPS-ATC-008](#dps-atc-008) | MUST / MUST NOT / MAY | Not applicable | – |
+| [DPS-ATC-009](#dps-atc-009) | MAY / MUST / SHOULD | Not applicable | – |
+| [DPS-ATC-010](#dps-atc-010) | SHOULD | Not applicable | – |
+| [DPS-ATC-011](#dps-atc-011) | MUST | Not applicable | – |
 
 ### DPS-HTTP-001
 
@@ -833,7 +840,7 @@ without certificates.
 
 ### DPS-TR-005
 
-- **Implementation:** Not implemented: the consumer does not renew tokens, also when a received address carries `refreshToken`. Interpretation: this SHOULD applies whenever a peer issues renewable addresses, independent of this example's profile choice.
+- **Implementation:** Not implemented: the consumer does not renew tokens, also when a received address carries `refreshToken`. Interpretation: this SHOULD applies whenever a peer issues renewable addresses, independent of this example's profile choice. Reason for not following it: the stand-in backend's transfers are single short requests, and the example does not use the Token Renewal profile; a data plane whose consumer transfers outlive the access token should implement renewal.
 - **Evidence and limitations:** None; not exercised by the TCK.
 
 ### DPS-TR-006
@@ -848,7 +855,7 @@ without certificates.
 
 ### DPS-TR-008
 
-- **Implementation:** Not used: the example sends no refresh requests (DPS-TR-005).
+- **Implementation:** Not used: rotation only concerns a consumer that refreshes tokens, and the example sends no refresh requests (DPS-TR-005).
 - **Evidence and limitations:** None needed.
 
 ### DPS-TR-009
@@ -980,7 +987,8 @@ outside the map remain unmapped; the TCK does not test authorization profiles. R
 [`Oauth2ClientCredentialsAuthorization`, v1.3.0](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
 All entries have at most partial local evidence and no TCK evidence.
 
-Claim validation gaps, accepted for now, are recorded under DPS-OAUTH-005 to DPS-OAUTH-007.
+Claim validation gaps are recorded under DPS-OAUTH-005 and DPS-OAUTH-006 (MUST requirements the SDK does not fully
+enforce, accepted for now) and DPS-OAUTH-007 (a SHOULD not followed, with its reason).
 The SDK authenticates every signaling route and rejects requests for a flow created by another registered control
 plane with HTTP 403 (`OAuthIntegrationTest.flowOperation_missingAuthorization_shouldReturn401AndKeepFlow` and
 `flowOperation_otherControlPlane_shouldReturn403AndKeepFlow`). SDK 1.3.0 strips seven characters without validating the Bearer scheme.
@@ -990,15 +998,15 @@ be ignored when constructing the HTTP request, potentially sending an unauthenti
 callback. Token HTTP status and `token_type` are not validated. These are documented
 limitations, not production security or verified protocol behavior.
 
-| Requirement | Status | Open gaps |
-| --- | --- | --- |
-| [DPS-OAUTH-001](#dps-oauth-001) | Partially verified | No peer JWKS binding or full peer validation |
-| [DPS-OAUTH-002](#dps-oauth-002) | Partially verified | Peer profiles not validated |
-| [DPS-OAUTH-003](#dps-oauth-003) | Implemented but unverified | Missing `kid`, rotation and multiple keys not tested |
-| [DPS-OAUTH-004](#dps-oauth-004) | Implemented but unverified | No service-account ID mapping |
-| [DPS-OAUTH-005](#dps-oauth-005) | Implemented but unverified | Missing `exp` accepted |
-| [DPS-OAUTH-006](#dps-oauth-006) | Partially verified | `iat`, `exp` not required |
-| [DPS-OAUTH-007](#dps-oauth-007) | Not implemented | No `jti` replay detection |
+| Requirement | Basis | Status | Open gaps |
+| --- | --- | --- | --- |
+| [DPS-OAUTH-001](#dps-oauth-001) | Contract | Partially verified | No peer JWKS binding or full peer validation |
+| [DPS-OAUTH-002](#dps-oauth-002) | Schema | Partially verified | Peer profiles not validated |
+| [DPS-OAUTH-003](#dps-oauth-003) | MUST / MAY | Implemented but unverified | Rotation, multiple keys (MUST) and missing `kid` (MAY) not tested |
+| [DPS-OAUTH-004](#dps-oauth-004) | MUST | Implemented but unverified | No service-account ID mapping |
+| [DPS-OAUTH-005](#dps-oauth-005) | MUST | Implemented but unverified | Missing `exp` accepted |
+| [DPS-OAUTH-006](#dps-oauth-006) | MUST | Partially verified | `iat`, `exp` not required |
+| [DPS-OAUTH-007](#dps-oauth-007) | SHOULD | Not implemented | No `jti` replay detection; reason stated |
 
 ### DPS-OAUTH-001
 
@@ -1039,5 +1047,126 @@ limitations, not production security or verified protocol behavior.
 ### DPS-OAUTH-007
 
 - **Obligation and applicability (context):** Tokens SHOULD contain `jti`, and receivers SHOULD use it to reject replays. Applies to incoming tokens.
-- **SDK support and implementation:** Application-owned: the SDK does not read `jti`; the example has no replay detection. This gap is accepted for now.
+- **SDK support and implementation:** Application-owned: the SDK does not read `jti`; the example has no replay detection. Reason for not following this SHOULD: replay detection needs a store of seen `jti` values shared by all request handlers for the token lifetime, and the example keeps to the SDK's in-memory defaults without adding its own token validation. A data plane exposed to untrusted networks should add it.
 - **Evidence and limitations:** None.
+
+## Conformance
+
+**Verdict: not conformant** against signaling `v1.0-RC4` and profiles commit
+`cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` and the HTTP transfer profile. The chapter
+summarizes the ledger above following the rule in [AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). MAY
+requirements, the SHOULD requirements not followed for a stated reason (DPS-TR-005, DPS-OAUTH-007), and requirements
+that are not applicable or verified are not listed.
+
+Main gaps:
+
+- Suspension and resumption are not implemented.
+- Signaling and transfer endpoints use plain HTTP unless TLS is configured.
+- Access tokens received in a DataAddress are not presented to its endpoint.
+- Termination neither aborts a running request nor closes the pull source.
+- Completion is not coordinated with saving STARTED.
+- SDK `v1.3.0` limitations: the errored callback sets TERMINATED, state checks are not atomic, and tokens without
+  `iat` or `exp` are accepted.
+
+### Missing
+
+24 requirements are not implemented, or implemented only in part; the gap names the missing part.
+
+| Requirement | Basis | Gap |
+| --- | --- | --- |
+| [DPS-CON-004](#dps-con-004) | Contract | A running request is not aborted on termination; the pull source stays reachable |
+| [DPS-STM-001](#dps-stm-001) | MUST | SUSPENDED not supported |
+| [DPS-STM-005](#dps-stm-005) | MUST | Suspension not implemented |
+| [DPS-STM-006](#dps-stm-006) | MUST | Not implemented: coordination of completion with saving STARTED |
+| [DPS-STM-008](#dps-stm-008) | MUST NOT | Check and save not atomic |
+| [DPS-SEQ-004](#dps-seq-004) | Contract | Not implemented: completion ordered after STARTED |
+| [DPS-SEQ-005](#dps-seq-005) | Contract | Suspension not implemented |
+| [DPS-SEQ-006](#dps-seq-006) | Contract | Resumption not implemented |
+| [DPS-SEQ-007](#dps-seq-007) | Contract | Resumption not implemented |
+| [DPS-MSG-001](#dps-msg-001) | MUST | Not the default: plain HTTP unless TLS is configured |
+| [DPS-API-013](#dps-api-013) | Contract | Suspension not implemented |
+| [DPS-API-014](#dps-api-014) | Contract / Schema | Suspension not implemented |
+| [DPS-API-015](#dps-api-015) | Contract | Resumption not implemented |
+| [DPS-API-016](#dps-api-016) | Contract / Schema | Resumption not implemented |
+| [DPS-API-017](#dps-api-017) | Contract | Suspended flows not supported; the pull source stays reachable after termination |
+| [DPS-CB-006](#dps-cb-006) | Contract | SDK sets TERMINATED on errored |
+| [DPS-REG-011](#dps-reg-011) | Contract / Schema | Registered callback endpoint not required to use HTTPS |
+| [DPS-HTTP-003](#dps-http-003) | MUST | Not the default: plain HTTP unless TLS is configured |
+| [DPS-HTTP-004](#dps-http-004) | MUST | Not the default: `http://` accepted unless HTTPS is required |
+| [DPS-HTTP-005](#dps-http-005) | Contract / MUST | Received access tokens not presented |
+| [DPS-HTTP-007](#dps-http-007) | MUST | Not implemented: HTTPS by default and tokens (DPS-HTTP-003 to 005) |
+| [DPS-HTTP-008](#dps-http-008) | MUST | Not implemented: HTTPS by default and tokens (DPS-HTTP-003 to 005) |
+| [DPS-HTTP-010](#dps-http-010) | Schema | Default `http://` endpoints fail the `https://` pattern |
+| [DPS-OAUTH-006](#dps-oauth-006) | MUST | `iat` and `exp` not required |
+
+### Open specification questions
+
+12 requirements cannot be assessed until an open question of the
+[requirements map](../../../docs/requirements-map.md#10-ambiguities-inconsistencies-and-unresolved-decisions) is
+resolved.
+
+| Requirement | Basis | Gap |
+| --- | --- | --- |
+| [DPS-MSG-002](#dps-msg-002) | Contract | Registered endpoint form open (Q-11); callback subpath not tested |
+| [DPS-MSG-003](#dps-msg-003) | Contract / Schema | Rejecting a missing input `messageId` not specified (Q-05) |
+| [DPS-MSG-004](#dps-msg-004) | Contract / Schema | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-005](#dps-msg-005) | Contract / Schema | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-006](#dps-msg-006) | Contract / Schema | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-007](#dps-msg-007) | MUST / Schema | Missing ID yields HTTP 500; response not specified (Q-05) |
+| [DPS-MSG-008](#dps-msg-008) | Contract / Schema | Rejecting missing values not specified (Q-05) |
+| [DPS-MSG-009](#dps-msg-009) | Contract / Schema | Rejecting missing values not specified (Q-05); dataset not used to select data |
+| [DPS-MSG-011](#dps-msg-011) | Contract / Schema | Rejecting a missing value not specified (Q-05); claims not retained by the SDK |
+| [DPS-REG-002](#dps-reg-002) | Unresolved conflict | Prose and schema conflict (Q-03) |
+| [DPS-REG-006](#dps-reg-006) | Contract / Schema | Endpoint form open (Q-11); HTTPS as in DPS-MSG-001 |
+| [DPS-REG-008](#dps-reg-008) | Contract / Schema | Empty `labels` array sent; prose and schema conflict (Q-03) |
+
+### Not verified
+
+44 requirements are implemented, but no passing TCK scenario or local test covers the part named.
+
+| Requirement | Basis | Gap |
+| --- | --- | --- |
+| [DPS-CON-001](#dps-con-001) | Contract | No TCK evidence |
+| [DPS-CON-002](#dps-con-002) | Contract | No non-finite backend; no TCK evidence |
+| [DPS-STM-007](#dps-stm-007) | Contract / MAY | Termination from PREPARED not covered |
+| [DPS-STM-009](#dps-stm-009) | Contract | Static sink, not per flow |
+| [DPS-STM-010](#dps-stm-010) | Contract | STARTED precedes actual sending |
+| [DPS-STM-012](#dps-stm-012) | MUST | Terminate and completed not tested |
+| [DPS-SEQ-002](#dps-seq-002) | Contract | No passing TCK evidence |
+| [DPS-SEQ-003](#dps-seq-003) | Contract | HTTP-profile provider scenario fails (no access token) |
+| [DPS-MSG-012](#dps-msg-012) | Contract / Schema | No test |
+| [DPS-MSG-013](#dps-msg-013) | Contract / Schema | No test |
+| [DPS-MSG-015](#dps-msg-015) | Contract / Schema | PREPARING, STARTING and SUSPENDED not produced; SDK enum mismatch |
+| [DPS-MSG-018](#dps-msg-018) | Contract / Schema | As in DPS-MSG-015 |
+| [DPS-API-004](#dps-api-004) | Contract | Push start lacks TCK evidence |
+| [DPS-API-006](#dps-api-006) | MUST | Push and HTTP pull not covered by the TCK |
+| [DPS-API-008](#dps-api-008) | Contract / Schema | No passing TCK evidence |
+| [DPS-API-009](#dps-api-009) | MUST | Not exercised by the TCK |
+| [DPS-API-010](#dps-api-010) | Contract / MUST | `DP_C_PULL` 02-01, 02-02 and 03-01 fail (suspension, TCK conflict) |
+| [DPS-API-011](#dps-api-011) | Contract / Schema | Not exercised by the TCK |
+| [DPS-API-018](#dps-api-018) | Contract / Schema | No test |
+| [DPS-API-020](#dps-api-020) | Contract | Client-error response not tested |
+| [DPS-CB-004](#dps-cb-004) | Contract | Callback failure handling not tested |
+| [DPS-REG-001](#dps-reg-001) | Contract | No test |
+| [DPS-REG-003](#dps-reg-003) | Contract / MAY / Schema | Peer input not fully validated |
+| [DPS-REG-004](#dps-reg-004) | MAY / Contract | No test |
+| [DPS-REG-005](#dps-reg-005) | Contract / Schema | Value not asserted |
+| [DPS-REG-007](#dps-reg-007) | Contract / Schema | Value not asserted |
+| [DPS-REG-009](#dps-reg-009) | Contract | Update not tested |
+| [DPS-REG-010](#dps-reg-010) | Contract / Schema | HTTP registration not tested |
+| [DPS-REG-013](#dps-reg-013) | MAY / Contract | No HTTP test |
+| [DPS-REG-014](#dps-reg-014) | Contract | No test |
+| [DPS-REG-015](#dps-reg-015) | MUST / Contract | No test |
+| [DPS-EXT-001](#dps-ext-001) | MUST | No schema validation; property serialization (DPS-EXT-004) |
+| [DPS-EXT-002](#dps-ext-002) | Schema | `@type` not asserted |
+| [DPS-EXT-003](#dps-ext-003) | Schema | `DP_P_HTTP_PULL` fails for missing tokens |
+| [DPS-HTTP-001](#dps-http-001) | Contract / MUST NOT | Advertised values not tested |
+| [DPS-HTTP-002](#dps-http-002) | MUST | `DP_P_HTTP_PULL` 01-01 failed |
+| [DPS-HTTP-006](#dps-http-006) | MUST | No unknown-property test |
+| [DPS-HTTP-009](#dps-http-009) | MUST NOT | No dedicated test |
+| [DPS-ATC-001](#dps-atc-001) | MUST / MUST NOT | No transfer with a token (DPS-HTTP-005) |
+| [DPS-OAUTH-001](#dps-oauth-001) | Contract | No peer JWKS binding or full peer validation |
+| [DPS-OAUTH-002](#dps-oauth-002) | Schema | Peer profiles not validated |
+| [DPS-OAUTH-003](#dps-oauth-003) | MUST / MAY | Rotation and multiple keys not tested |
+| [DPS-OAUTH-004](#dps-oauth-004) | MUST | No service-account ID mapping |
+| [DPS-OAUTH-005](#dps-oauth-005) | MUST | Exact clock-skew boundary not tested |

@@ -165,11 +165,63 @@ Each implementation keeps its own ledger, keyed by requirement ID, with the foll
 | Evidence       | Applicable TCK scenario and/or local test, with result references when available.                 |
 | Status         | Unresolved, not applicable, not implemented, implemented but unverified, partially verified, or verified against the pinned baseline. |
 
+Status values:
+
+- **Unresolved:** whether the implementation meets the obligation depends on an open question of the requirements
+  map (a Q-item), for example a conflict between prose and schema. Name the question. Do not use this status for
+  implementation gaps.
+- **Not applicable:** the requirement's applicability condition does not hold for the implementation.
+- **Not implemented:** the obligation is not implemented, or not in the default configuration.
+- **Implemented but unverified:** the obligation is fully implemented, but no passing TCK scenario or local test
+  covers it.
+- **Partially verified:** passing TCK scenarios or local tests cover part of the obligation. Name the rest: the
+  parts that are not implemented, and the parts that no passing scenario or test covers.
+- **Verified against the pinned baseline:** passing TCK scenarios and local tests together cover the obligation.
+
+Local tests count as evidence as much as TCK scenarios.
+
 List every requirement of the map in the ledger. Mark a requirement as not applicable only if its applicability
 condition does not hold for the implementation, for example an optional profile it does not select, and state why.
-Keep the ledger readable when rendered: list each requirement in a summary table with its ID, status and a few words
-on the open gaps, linked to a detail section headed by the requirement ID that holds the other fields as a list. Do not
-put long text in table cells.
+Keep the ledger readable when rendered: list each requirement in a summary table with its ID, its basis as given in
+the map (MUST, SHOULD, MAY, Contract, Schema), its status and a few words on the open gaps, linked to a detail section
+headed by the requirement ID that holds the other fields as a list. Do not put long text in table cells.
+
+The status records what is implemented and verified, not whether the implementation conforms. Use the basis to judge
+what a status means:
+
+- **MAY:** optional. An implementation that does not use the option marks the requirement as not applicable, stating
+  that the option is not selected. This is not a gap.
+- **SHOULD:** recommended. An implementation that does not follow it marks the requirement as not implemented and
+  states the reason in the detail section. A deviation with a stated reason is not non-conformance; "accepted for now"
+  is not a reason.
+- **MUST, MUST NOT, Contract, Schema:** an unmet requirement that applies is a conformance gap.
+- **Mixed basis**, for example "MUST / SHOULD": name in the open gaps which part a gap concerns.
+
+The pinned specification does not cite RFC 2119; reading its uppercase terms with their RFC 2119 meaning is this
+repository's interpretation.
+
+End every ledger with a "Conformance" chapter after the requirement entries, so that a reader sees at a glance
+whether the implementation conforms and what is missing. It summarizes the ledger and adds no findings of its own.
+It considers the applicable MUST, MUST NOT, Contract and Schema requirements, for a mixed basis only that part, and
+the SHOULD requirements not followed without a stated reason. It lists each of them in at most one of three lists,
+the first that applies:
+
+- **Missing:** not implemented, implemented only in part, or conflicting with the implementation; the SHOULD
+  requirements not followed without a stated reason. Name the missing part.
+- **Open specification questions:** the remaining gap depends on an open question of the requirements map. Name the
+  question.
+- **Not verified:** fully implemented, but no passing TCK scenario or local test covers the obligation or the part
+  named.
+
+The verdict, against the pinned baseline and the selected profiles, follows from the lists:
+
+- **Not conformant:** the "Missing" list is not empty.
+- **Conformance not verified:** nothing is missing, but open specification questions or unverified requirements
+  remain.
+- **Conformant:** all three lists are empty.
+
+Do not list MAY requirements, SHOULD requirements that are followed or not followed for a stated reason, or
+requirements that are not applicable or verified. Update the chapter whenever a status changes.
 
 ### Coverage and navigation
 
@@ -270,10 +322,11 @@ Do not describe commands as available until they are implemented.
 - Classify each failure cause as one of: implementation defect, SDK or component limitation, unsupported optional
   feature, TCK/specification conflict, or environment failure. Explain the cause; do not just repeat the TCK message.
 - In the implementation ledger, cite TCK evidence by scenario ID and local tests by test class and method. Mark a
-  requirement as verified only if every scenario and test mapped to it passed and together they cover the obligation.
-  Mark it as partially verified if passing scenarios or tests cover part of the obligation, and name the rest: the
-  parts that are not implemented, and the parts that no passing scenario or test covers.
-  Record requirements without TCK coverage as gaps or cover them with local tests.
+  requirement as verified only if every scenario and test mapped to it passed and together they cover the obligation
+  (see the status values under "Implementation ledger structure"). For requirements the TCK does not exercise, add
+  local tests or record the missing evidence.
+- After updating the ledger, update its "Conformance" chapter (see "Implementation ledger structure"). Report its
+  verdict in the final handoff rather than claiming conformance from a TCK pass count.
 - The results recorded for the examples show how a run was evaluated. They are not evidence for any other
   implementation: run the TCK and the tests against your own implementation and record your own result.
 

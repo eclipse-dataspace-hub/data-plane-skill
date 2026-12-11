@@ -11,6 +11,8 @@ authorization profile (see [Authorization profiles](#authorization-profiles)). P
 (see the [examples index](../../README.md#siglet)). Entries are based on reading these sources and on the
 [TCK run](#tck-run) of the unmodified Siglet image, mapped to requirement IDs through the shared
 [scenario map](../../../tck/scenario-map.md).
+The [Conformance](#conformance) chapter at the end states whether the example conforms to this baseline and what
+is missing.
 
 ## Ledger
 
@@ -40,104 +42,111 @@ errors for invalid input or an unsupported transfer type. Generic HTTP 4xx clien
 
 Use component support values `Handled`, `Partial`, `Application-owned`, `Not handled`, `Conflict`, or `Unresolved`.
 Use status values `Unresolved`, `Not applicable`, `Not implemented`, `Implemented but unverified`, `Partially
-verified`, or `Verified against the pinned baseline`. A partially verified entry names the parts that are not
-implemented or not covered by passing evidence. A not applicable entry states why the requirement's applicability
+verified`, or `Verified against the pinned baseline`. `Unresolved` marks a requirement whose assessment depends on an
+open question of the requirements map; the status values are defined in
+[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). A partially verified entry names the parts that are
+not implemented or not covered by passing evidence. A not applicable entry states why the requirement's applicability
 condition does not hold.
 
-| Requirement | Status | Open gaps |
-| --- | --- | --- |
-| [DPS-CON-001](#dps-con-001) | Implemented but unverified | Pull only; no scenario mapped |
-| [DPS-CON-002](#dps-con-002) | Not implemented | Transfer end not tracked |
-| [DPS-CON-003](#dps-con-003) | Not applicable | – |
-| [DPS-CON-004](#dps-con-004) | Not implemented | States do not reflect data access |
-| [DPS-STM-001](#dps-stm-001) | Implemented but unverified | SDK names INITIALIZED `INITIATING` |
-| [DPS-STM-002](#dps-stm-002) | Partially verified | Push unsupported |
-| [DPS-STM-003](#dps-stm-003) | Partially verified | Push unsupported |
-| [DPS-STM-004](#dps-stm-004) | Partially verified | Push unsupported |
-| [DPS-STM-005](#dps-stm-005) | Partially verified | HTTP 500 without stored token; push unsupported |
-| [DPS-STM-006](#dps-stm-006) | Partially verified | Push unsupported; no own completion |
-| [DPS-STM-007](#dps-stm-007) | Partially verified | HTTP 500 without stored token |
-| [DPS-STM-008](#dps-stm-008) | Implemented but unverified | No scenario; rejections are HTTP 500 |
-| [DPS-STM-009](#dps-stm-009) | Implemented but unverified | Pull only; no scenario mapped |
-| [DPS-STM-010](#dps-stm-010) | Implemented but unverified | Pull only; no scenario mapped |
-| [DPS-STM-011](#dps-stm-011) | Not applicable | Optional; synchronous only |
-| [DPS-STM-012](#dps-stm-012) | Implemented but unverified | No scenario |
-| [DPS-STM-013](#dps-stm-013) | Partially verified | Push unsupported |
-| [DPS-SEQ-001](#dps-seq-001) | Not implemented | Push unsupported |
-| [DPS-SEQ-002](#dps-seq-002) | Not implemented | Push unsupported |
-| [DPS-SEQ-003](#dps-seq-003) | Partially verified | Endpoint and pulling not exercised |
-| [DPS-SEQ-004](#dps-seq-004) | Not implemented | No COMPLETED callback; push unsupported |
-| [DPS-SEQ-005](#dps-seq-005) | Not implemented | Tokens stay valid until expiry |
-| [DPS-SEQ-006](#dps-seq-006) | Not implemented | Push unsupported |
-| [DPS-SEQ-007](#dps-seq-007) | Not implemented | Resume issues and stores no token |
-| [DPS-MSG-001](#dps-msg-001) | Not implemented | Plain HTTP; TLS left to deployment |
-| [DPS-MSG-002](#dps-msg-002) | Verified against the pinned baseline | – |
-| [DPS-MSG-003](#dps-msg-003) | Partially verified | Not required on started, suspend, resume, terminate |
-| [DPS-MSG-004](#dps-msg-004) | Partially verified | Invalid input not exercised |
-| [DPS-MSG-005](#dps-msg-005) | Partially verified | Invalid input not exercised |
-| [DPS-MSG-006](#dps-msg-006) | Partially verified | Invalid input not exercised |
-| [DPS-MSG-007](#dps-msg-007) | Partially verified | Invalid input not exercised |
-| [DPS-MSG-008](#dps-msg-008) | Partially verified | Invalid input not exercised |
-| [DPS-MSG-009](#dps-msg-009) | Partially verified | Invalid input not exercised; app ignores `datasetId` |
-| [DPS-MSG-010](#dps-msg-010) | Partially verified | Unsupported profile: HTTP 500 |
-| [DPS-MSG-011](#dps-msg-011) | Partially verified | Missing `claims` accepted |
-| [DPS-MSG-012](#dps-msg-012) | Implemented but unverified | No scenario |
-| [DPS-MSG-013](#dps-msg-013) | Implemented but unverified | No scenario |
-| [DPS-MSG-014](#dps-msg-014) | Verified against the pinned baseline | – |
-| [DPS-MSG-015](#dps-msg-015) | Partially verified | SDK names INITIALIZED `INITIATING` |
-| [DPS-MSG-016](#dps-msg-016) | Not implemented | No address on resume; push unsupported |
-| [DPS-MSG-017](#dps-msg-017) | Implemented but unverified | Never set; error bodies generic |
-| [DPS-MSG-018](#dps-msg-018) | Verified against the pinned baseline | – |
-| [DPS-API-001](#dps-api-001) | Partially verified | Push unsupported |
-| [DPS-API-002](#dps-api-002) | Not applicable | – |
-| [DPS-API-003](#dps-api-003) | Partially verified | Push unsupported |
-| [DPS-API-004](#dps-api-004) | Partially verified | Push unsupported |
-| [DPS-API-005](#dps-api-005) | Not applicable | – |
-| [DPS-API-006](#dps-api-006) | Partially verified | Push unsupported |
-| [DPS-API-007](#dps-api-007) | Implemented but unverified | No scenario |
-| [DPS-API-008](#dps-api-008) | Not implemented | Push unsupported |
-| [DPS-API-009](#dps-api-009) | Not implemented | Address on pull start accepted |
-| [DPS-API-010](#dps-api-010) | Partially verified | Push unsupported; renewal properties required |
-| [DPS-API-011](#dps-api-011) | Not implemented | Push unsupported |
-| [DPS-API-012](#dps-api-012) | Not implemented | Push unsupported |
-| [DPS-API-013](#dps-api-013) | Partially verified | HTTP 500 without stored token; push unsupported |
-| [DPS-API-014](#dps-api-014) | Implemented but unverified | No scenario; `messageId` ignored |
-| [DPS-API-015](#dps-api-015) | Partially verified | Data access not restored |
-| [DPS-API-016](#dps-api-016) | Not implemented | Resumed address not used |
-| [DPS-API-017](#dps-api-017) | Partially verified | HTTP 500 without stored token; push unsupported |
-| [DPS-API-018](#dps-api-018) | Implemented but unverified | No scenario; `messageId` ignored |
-| [DPS-API-019](#dps-api-019) | Partially verified | Push unsupported |
-| [DPS-API-020](#dps-api-020) | Verified against the pinned baseline | – |
-| [DPS-CB-001](#dps-cb-001) | Not implemented | No callbacks sent |
-| [DPS-CB-002](#dps-cb-002) | Not applicable | – |
-| [DPS-CB-003](#dps-cb-003) | Not applicable | – |
-| [DPS-CB-004](#dps-cb-004) | Not implemented | No COMPLETED callback |
-| [DPS-CB-005](#dps-cb-005) | Not implemented | No errored callback; no error criteria (Q-07) |
-| [DPS-CB-006](#dps-cb-006) | Not applicable | – |
-| [DPS-CB-007](#dps-cb-007) | Not implemented | No error classification |
-| [DPS-CB-008](#dps-cb-008) | Not applicable | – |
-| [DPS-REG-001](#dps-reg-001) | Not implemented | Registration by the operator |
-| [DPS-REG-002](#dps-reg-002) | Not implemented | Registration by the operator; Q-03 |
-| [DPS-REG-003](#dps-reg-003) | Not implemented | No profile `type` for Siglet's scheme |
-| [DPS-REG-004](#dps-reg-004) | Not applicable | – |
-| [DPS-REG-005](#dps-reg-005) | Not implemented | Registration by the operator |
-| [DPS-REG-006](#dps-reg-006) | Not implemented | Registration by the operator; HTTPS |
-| [DPS-REG-007](#dps-reg-007) | Not implemented | Registration by the operator |
-| [DPS-REG-008](#dps-reg-008) | Not implemented | Registration by the operator |
-| [DPS-REG-009](#dps-reg-009) | Not applicable | – |
-| [DPS-REG-010](#dps-reg-010) | Not applicable | – |
-| [DPS-REG-011](#dps-reg-011) | Not applicable | – |
-| [DPS-REG-012](#dps-reg-012) | Not applicable | – |
-| [DPS-REG-013](#dps-reg-013) | Not applicable | – |
-| [DPS-REG-014](#dps-reg-014) | Not applicable | – |
-| [DPS-REG-015](#dps-reg-015) | Not applicable | – |
-| [DPS-EXT-001](#dps-ext-001) | Implemented but unverified | No scenario; `endpoint` required on receipt |
-| [DPS-EXT-002](#dps-ext-002) | Implemented but unverified | No scenario; `@type` not checked on receipt |
-| [DPS-EXT-003](#dps-ext-003) | Verified against the pinned baseline | – |
-| [DPS-EXT-004](#dps-ext-004) | Implemented but unverified | No scenario |
-| [DPS-EXT-005](#dps-ext-005) | Not applicable | – |
-| [DPS-EXT-006](#dps-ext-006) | Not applicable | – |
-| [DPS-EXT-007](#dps-ext-007) | Not applicable | – |
+The Basis column repeats the requirement's basis from the map. A status records implementation and evidence, not
+conformance: an unused MAY option is not applicable, an unmet SHOULD is not implemented with its reason stated, and
+only unmet MUST, MUST NOT, Contract or Schema requirements are conformance gaps (see
+[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure)).
+
+| Requirement | Basis | Status | Open gaps |
+| --- | --- | --- | --- |
+| [DPS-CON-001](#dps-con-001) | Contract | Implemented but unverified | Pull only; no scenario mapped |
+| [DPS-CON-002](#dps-con-002) | Contract | Not implemented | Transfer end not tracked |
+| [DPS-CON-003](#dps-con-003) | Contract | Not applicable | – |
+| [DPS-CON-004](#dps-con-004) | Contract | Not implemented | States do not reflect data access |
+| [DPS-STM-001](#dps-stm-001) | MUST | Implemented but unverified | SDK names INITIALIZED `INITIATING` |
+| [DPS-STM-002](#dps-stm-002) | MUST | Partially verified | Push unsupported |
+| [DPS-STM-003](#dps-stm-003) | MUST | Partially verified | Push unsupported |
+| [DPS-STM-004](#dps-stm-004) | MUST | Partially verified | Push unsupported |
+| [DPS-STM-005](#dps-stm-005) | MUST | Partially verified | HTTP 500 without stored token; push unsupported |
+| [DPS-STM-006](#dps-stm-006) | MUST | Partially verified | Push unsupported; no own completion |
+| [DPS-STM-007](#dps-stm-007) | Contract / MAY | Partially verified | HTTP 500 without stored token |
+| [DPS-STM-008](#dps-stm-008) | MUST NOT | Implemented but unverified | No scenario; rejections are HTTP 500 |
+| [DPS-STM-009](#dps-stm-009) | Contract | Implemented but unverified | Pull only; no scenario mapped |
+| [DPS-STM-010](#dps-stm-010) | Contract | Implemented but unverified | Pull only; no scenario mapped |
+| [DPS-STM-011](#dps-stm-011) | MAY | Not applicable | Optional; synchronous only |
+| [DPS-STM-012](#dps-stm-012) | MUST | Implemented but unverified | No scenario |
+| [DPS-STM-013](#dps-stm-013) | MAY | Partially verified | Push unsupported |
+| [DPS-SEQ-001](#dps-seq-001) | Contract | Not implemented | Push unsupported |
+| [DPS-SEQ-002](#dps-seq-002) | Contract | Not implemented | Push unsupported |
+| [DPS-SEQ-003](#dps-seq-003) | Contract | Partially verified | Endpoint and pulling not exercised |
+| [DPS-SEQ-004](#dps-seq-004) | Contract | Not implemented | No COMPLETED callback; push unsupported |
+| [DPS-SEQ-005](#dps-seq-005) | Contract | Not implemented | Tokens stay valid until expiry |
+| [DPS-SEQ-006](#dps-seq-006) | Contract | Not implemented | Push unsupported |
+| [DPS-SEQ-007](#dps-seq-007) | Contract | Not implemented | Resume issues and stores no token |
+| [DPS-MSG-001](#dps-msg-001) | MUST | Not implemented | Plain HTTP; TLS left to deployment |
+| [DPS-MSG-002](#dps-msg-002) | Contract | Verified against the pinned baseline | – |
+| [DPS-MSG-003](#dps-msg-003) | Contract / Schema | Unresolved | Not required on started, suspend, resume, terminate; rejection not specified (Q-05) |
+| [DPS-MSG-004](#dps-msg-004) | Contract / Schema | Partially verified | Invalid input not exercised |
+| [DPS-MSG-005](#dps-msg-005) | Contract / Schema | Partially verified | Invalid input not exercised |
+| [DPS-MSG-006](#dps-msg-006) | Contract / Schema | Partially verified | Invalid input not exercised |
+| [DPS-MSG-007](#dps-msg-007) | MUST / Schema | Partially verified | Invalid input not exercised |
+| [DPS-MSG-008](#dps-msg-008) | Contract / Schema | Partially verified | Invalid input not exercised |
+| [DPS-MSG-009](#dps-msg-009) | Contract / Schema | Partially verified | Invalid input not exercised; app ignores `datasetId` |
+| [DPS-MSG-010](#dps-msg-010) | Contract / Schema | Unresolved | Unsupported profile: HTTP 500; response not specified (Q-05) |
+| [DPS-MSG-011](#dps-msg-011) | Contract / Schema | Unresolved | Missing `claims` accepted; rejection not specified (Q-05) |
+| [DPS-MSG-012](#dps-msg-012) | Contract / Schema | Implemented but unverified | No scenario |
+| [DPS-MSG-013](#dps-msg-013) | Contract / Schema | Implemented but unverified | No scenario |
+| [DPS-MSG-014](#dps-msg-014) | MUST / Schema | Verified against the pinned baseline | – |
+| [DPS-MSG-015](#dps-msg-015) | Contract / Schema | Partially verified | SDK names INITIALIZED `INITIATING` |
+| [DPS-MSG-016](#dps-msg-016) | Contract / Schema | Not implemented | No address on resume; push unsupported |
+| [DPS-MSG-017](#dps-msg-017) | Contract / Schema | Implemented but unverified | Never set; error bodies generic |
+| [DPS-MSG-018](#dps-msg-018) | Contract / Schema | Verified against the pinned baseline | – |
+| [DPS-API-001](#dps-api-001) | Contract | Partially verified | Push unsupported |
+| [DPS-API-002](#dps-api-002) | MUST | Not applicable | – |
+| [DPS-API-003](#dps-api-003) | MUST | Partially verified | Push unsupported |
+| [DPS-API-004](#dps-api-004) | Contract | Partially verified | Push unsupported |
+| [DPS-API-005](#dps-api-005) | MUST | Not applicable | – |
+| [DPS-API-006](#dps-api-006) | MUST | Partially verified | Push unsupported |
+| [DPS-API-007](#dps-api-007) | MUST | Implemented but unverified | No scenario |
+| [DPS-API-008](#dps-api-008) | Contract / Schema | Not implemented | Push unsupported |
+| [DPS-API-009](#dps-api-009) | MUST | Not implemented | Address on pull start accepted |
+| [DPS-API-010](#dps-api-010) | Contract / MUST | Partially verified | Push unsupported; renewal properties required |
+| [DPS-API-011](#dps-api-011) | Contract / Schema | Not implemented | Push unsupported |
+| [DPS-API-012](#dps-api-012) | SHOULD / MAY | Not implemented | Push unsupported |
+| [DPS-API-013](#dps-api-013) | Contract | Partially verified | HTTP 500 without stored token; push unsupported |
+| [DPS-API-014](#dps-api-014) | Contract / Schema | Implemented but unverified | No scenario; `messageId` ignored |
+| [DPS-API-015](#dps-api-015) | Contract | Partially verified | Data access not restored |
+| [DPS-API-016](#dps-api-016) | Contract / Schema | Not implemented | Resumed address not used |
+| [DPS-API-017](#dps-api-017) | Contract | Partially verified | HTTP 500 without stored token; push unsupported |
+| [DPS-API-018](#dps-api-018) | Contract / Schema | Implemented but unverified | No scenario; `messageId` ignored |
+| [DPS-API-019](#dps-api-019) | Contract | Partially verified | Push unsupported |
+| [DPS-API-020](#dps-api-020) | Contract | Verified against the pinned baseline | – |
+| [DPS-CB-001](#dps-cb-001) | MUST | Not implemented | No callbacks sent |
+| [DPS-CB-002](#dps-cb-002) | Contract | Not applicable | – |
+| [DPS-CB-003](#dps-cb-003) | Contract | Not applicable | – |
+| [DPS-CB-004](#dps-cb-004) | Contract | Not implemented | No COMPLETED callback |
+| [DPS-CB-005](#dps-cb-005) | Contract | Not implemented | No errored callback; no error criteria (Q-07) |
+| [DPS-CB-006](#dps-cb-006) | Contract | Not applicable | – |
+| [DPS-CB-007](#dps-cb-007) | Note | Not implemented | No error classification |
+| [DPS-CB-008](#dps-cb-008) | MAY / Contract | Not applicable | – |
+| [DPS-REG-001](#dps-reg-001) | Contract | Not implemented | Registration by the operator |
+| [DPS-REG-002](#dps-reg-002) | Unresolved conflict | Unresolved | Prose and schema conflict (Q-03); registration by the operator |
+| [DPS-REG-003](#dps-reg-003) | Contract / MAY / Schema | Not implemented | No profile `type` for Siglet's scheme |
+| [DPS-REG-004](#dps-reg-004) | MAY / Contract | Not applicable | – |
+| [DPS-REG-005](#dps-reg-005) | Contract / Schema | Not implemented | Registration by the operator |
+| [DPS-REG-006](#dps-reg-006) | Contract / Schema | Not implemented | Registration by the operator; HTTPS |
+| [DPS-REG-007](#dps-reg-007) | Contract / Schema | Not implemented | Registration by the operator |
+| [DPS-REG-008](#dps-reg-008) | Contract / Schema | Not implemented | Registration by the operator |
+| [DPS-REG-009](#dps-reg-009) | Contract | Not applicable | – |
+| [DPS-REG-010](#dps-reg-010) | Contract / Schema | Not applicable | – |
+| [DPS-REG-011](#dps-reg-011) | Contract / Schema | Not applicable | – |
+| [DPS-REG-012](#dps-reg-012) | MAY | Not applicable | – |
+| [DPS-REG-013](#dps-reg-013) | MAY / Contract | Not applicable | – |
+| [DPS-REG-014](#dps-reg-014) | Contract | Not applicable | – |
+| [DPS-REG-015](#dps-reg-015) | MUST / Contract | Not applicable | – |
+| [DPS-EXT-001](#dps-ext-001) | MUST | Implemented but unverified | No scenario; `endpoint` required on receipt |
+| [DPS-EXT-002](#dps-ext-002) | Schema | Implemented but unverified | No scenario; `@type` not checked on receipt |
+| [DPS-EXT-003](#dps-ext-003) | Schema | Verified against the pinned baseline | – |
+| [DPS-EXT-004](#dps-ext-004) | Schema | Implemented but unverified | No scenario |
+| [DPS-EXT-005](#dps-ext-005) | Schema | Not applicable | – |
+| [DPS-EXT-006](#dps-ext-006) | Schema | Not applicable | – |
+| [DPS-EXT-007](#dps-ext-007) | Schema | Not applicable | – |
 
 ### DPS-CON-001
 
@@ -708,15 +717,15 @@ requirements map, so no entries track it. Observations for Siglet's scheme:
   outside the signaling authorization profiles.
 - The TCK run enables signaling authorization, but the pinned TCK has no authorization scenarios.
 
-| Requirement | Status | Open gaps |
-| --- | --- | --- |
-| [DPS-OAUTH-001](#dps-oauth-001) | Not applicable | – |
-| [DPS-OAUTH-002](#dps-oauth-002) | Not applicable | – |
-| [DPS-OAUTH-003](#dps-oauth-003) | Not applicable | – |
-| [DPS-OAUTH-004](#dps-oauth-004) | Not applicable | – |
-| [DPS-OAUTH-005](#dps-oauth-005) | Not applicable | – |
-| [DPS-OAUTH-006](#dps-oauth-006) | Not applicable | – |
-| [DPS-OAUTH-007](#dps-oauth-007) | Not applicable | – |
+| Requirement | Basis | Status | Open gaps |
+| --- | --- | --- | --- |
+| [DPS-OAUTH-001](#dps-oauth-001) | Contract | Not applicable | – |
+| [DPS-OAUTH-002](#dps-oauth-002) | Schema | Not applicable | – |
+| [DPS-OAUTH-003](#dps-oauth-003) | MUST / MAY | Not applicable | – |
+| [DPS-OAUTH-004](#dps-oauth-004) | MUST | Not applicable | – |
+| [DPS-OAUTH-005](#dps-oauth-005) | MUST | Not applicable | – |
+| [DPS-OAUTH-006](#dps-oauth-006) | MUST | Not applicable | – |
+| [DPS-OAUTH-007](#dps-oauth-007) | SHOULD | Not applicable | – |
 
 ### DPS-OAUTH-001
 
@@ -769,40 +778,40 @@ refresh client are in Siglet's dependency [facet](https://docs.rs/crate/dsdk-fac
 pull and verifies Siglet's tokens itself (`SigletJwtDecoder`). Entries describe Siglet's default renewal mode; in
 `tx_renewal_support` mode, Siglet uses Tractus-X/EDC property names instead, which neither profile schema allows.
 
-| Requirement | Status | Open gaps |
-| --- | --- | --- |
-| [DPS-HTTP-001](#dps-http-001) | Not implemented | Profiles registered by the operator |
-| [DPS-HTTP-002](#dps-http-002) | Partially verified | Value not enforced; push unsupported |
-| [DPS-HTTP-003](#dps-http-003) | Not implemented | Issued endpoint scheme not checked |
-| [DPS-HTTP-004](#dps-http-004) | Not implemented | Received endpoint scheme not checked |
-| [DPS-HTTP-005](#dps-http-005) | Partially verified | Presenting and accepting not covered |
-| [DPS-HTTP-006](#dps-http-006) | Implemented but unverified | No scenario mapped |
-| [DPS-HTTP-007](#dps-http-007) | Partially verified | HTTPS not enforced |
-| [DPS-HTTP-008](#dps-http-008) | Not implemented | Push unsupported |
-| [DPS-HTTP-009](#dps-http-009) | Implemented but unverified | No scenario mapped |
-| [DPS-HTTP-010](#dps-http-010) | Not implemented | Property names (Q-08); `http://` |
-| [DPS-TR-001](#dps-tr-001) | Partially verified | Properties required on receipt |
-| [DPS-TR-002](#dps-tr-002) | Implemented but unverified | No scenario |
-| [DPS-TR-003](#dps-tr-003) | Verified against the pinned baseline | – |
-| [DPS-TR-004](#dps-tr-004) | Implemented but unverified | No scenario; DIDs only if used (Q-10) |
-| [DPS-TR-005](#dps-tr-005) | Implemented but unverified | No scenario |
-| [DPS-TR-006](#dps-tr-006) | Not implemented | Own refresh endpoint not checked; `allow_http` |
-| [DPS-TR-007](#dps-tr-007) | Implemented but unverified | Siglet's client not tested |
-| [DPS-TR-008](#dps-tr-008) | Implemented but unverified | No scenario |
-| [DPS-TR-009](#dps-tr-009) | Partially verified | Invalid signature and DID mismatch not covered |
-| [DPS-TR-010](#dps-tr-010) | Partially verified | Renewed token lacks `dataFlowId` |
-| [DPS-TR-011](#dps-tr-011) | Partially verified | `http://` endpoints; property names (Q-08) |
-| [DPS-ATC-001](#dps-atc-001) | Implemented but unverified | No scenario |
-| [DPS-ATC-002](#dps-atc-002) | Not implemented | No `dataFlowId` |
-| [DPS-ATC-003](#dps-atc-003) | Not implemented | `aud` is the provider, not the application |
-| [DPS-ATC-004](#dps-atc-004) | Not implemented | App does not check `aud` |
-| [DPS-ATC-005](#dps-atc-005) | Implemented but unverified | No mapped test |
-| [DPS-ATC-006](#dps-atc-006) | Implemented but unverified | Mappings may alter or collide |
-| [DPS-ATC-007](#dps-atc-007) | Implemented but unverified | No scenario |
-| [DPS-ATC-008](#dps-atc-008) | Not implemented | Not RFC 9068 |
-| [DPS-ATC-009](#dps-atc-009) | Not applicable | – |
-| [DPS-ATC-010](#dps-atc-010) | Not applicable | – |
-| [DPS-ATC-011](#dps-atc-011) | Not implemented | No `dataFlowId` |
+| Requirement | Basis | Status | Open gaps |
+| --- | --- | --- | --- |
+| [DPS-HTTP-001](#dps-http-001) | Contract / MUST NOT | Not implemented | Profiles registered by the operator |
+| [DPS-HTTP-002](#dps-http-002) | MUST | Partially verified | Value not enforced; push unsupported |
+| [DPS-HTTP-003](#dps-http-003) | MUST | Not implemented | Issued endpoint scheme not checked |
+| [DPS-HTTP-004](#dps-http-004) | MUST | Not implemented | Received endpoint scheme not checked |
+| [DPS-HTTP-005](#dps-http-005) | Contract / MUST | Partially verified | Presenting and accepting not covered |
+| [DPS-HTTP-006](#dps-http-006) | MUST | Implemented but unverified | No scenario mapped |
+| [DPS-HTTP-007](#dps-http-007) | MUST | Partially verified | HTTPS not enforced |
+| [DPS-HTTP-008](#dps-http-008) | MUST | Not implemented | Push unsupported |
+| [DPS-HTTP-009](#dps-http-009) | MUST NOT | Implemented but unverified | No scenario mapped |
+| [DPS-HTTP-010](#dps-http-010) | Schema | Not implemented | Property names (Q-08); `http://` |
+| [DPS-TR-001](#dps-tr-001) | MAY / MUST | Partially verified | Optional (MAY) properties required on receipt |
+| [DPS-TR-002](#dps-tr-002) | MUST | Implemented but unverified | No scenario |
+| [DPS-TR-003](#dps-tr-003) | MUST | Verified against the pinned baseline | – |
+| [DPS-TR-004](#dps-tr-004) | MUST | Unresolved | Bound to `counterPartyId`, a DID only if used (Q-10); no scenario |
+| [DPS-TR-005](#dps-tr-005) | SHOULD | Implemented but unverified | No scenario |
+| [DPS-TR-006](#dps-tr-006) | MUST | Not implemented | Own refresh endpoint not checked; `allow_http` |
+| [DPS-TR-007](#dps-tr-007) | MUST | Implemented but unverified | Siglet's client not tested |
+| [DPS-TR-008](#dps-tr-008) | SHOULD | Implemented but unverified | No scenario |
+| [DPS-TR-009](#dps-tr-009) | MUST / SHOULD | Partially verified | Invalid signature and DID mismatch (MUST) not covered |
+| [DPS-TR-010](#dps-tr-010) | MUST | Partially verified | Renewed token lacks `dataFlowId` |
+| [DPS-TR-011](#dps-tr-011) | Schema | Partially verified | `http://` endpoints; property names (Q-08) |
+| [DPS-ATC-001](#dps-atc-001) | MUST / MUST NOT | Implemented but unverified | No scenario |
+| [DPS-ATC-002](#dps-atc-002) | MUST / SHOULD / MAY | Not implemented | No `dataFlowId` (MUST) |
+| [DPS-ATC-003](#dps-atc-003) | MUST | Not implemented | `aud` is the provider, not the application |
+| [DPS-ATC-004](#dps-atc-004) | MUST | Not implemented | App does not check `aud` |
+| [DPS-ATC-005](#dps-atc-005) | MUST | Implemented but unverified | No mapped test |
+| [DPS-ATC-006](#dps-atc-006) | MAY / MUST / MUST NOT / SHOULD | Implemented but unverified | Mappings may alter or collide (MUST NOT) |
+| [DPS-ATC-007](#dps-atc-007) | MAY / MUST NOT | Implemented but unverified | No scenario |
+| [DPS-ATC-008](#dps-atc-008) | MUST / MUST NOT / MAY | Not implemented | Not RFC 9068 (MUST) |
+| [DPS-ATC-009](#dps-atc-009) | MAY / MUST / SHOULD | Not applicable | – |
+| [DPS-ATC-010](#dps-atc-010) | SHOULD | Not applicable | – |
+| [DPS-ATC-011](#dps-atc-011) | MUST | Not implemented | No `dataFlowId` |
 
 ### DPS-HTTP-001
 
@@ -1066,3 +1075,139 @@ obligation, and partially verified if they cover part of it; the ledger entries 
 
 - Whether Siglet `v0.1.7` with Rust SDK `0.1.3` targets signaling `v1.0-RC4`; check before relying on it.
 - How the control plane sets `metadata.fileId` in the start message; not part of the pinned sources.
+
+## Conformance
+
+**Verdict: not conformant** against signaling `v1.0-RC4` and profiles commit
+`cec9098523cdb1e955d848aa299e6b0d26bb57bb` with the HTTP transfer profile, Token Renewal and Access Token Claims;
+signaling authorization uses Siglet's own scheme. The chapter summarizes the ledger above following the rule in
+[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). MAY requirements, SHOULD requirements (DPS-API-012 is
+not followed because push is not supported), and requirements that are not applicable or verified are not listed.
+DPS-TR-001 is not listed: its gap concerns the optional (MAY) properties, whose rejection on receipt is listed under
+DPS-API-010.
+
+Main gaps:
+
+- Push is not supported: Siglet moves no data.
+- Siglet sends no callbacks, so it reports neither completion nor errors.
+- Suspension and resumption do not control data access, and suspend and terminate fail with HTTP 500 for a flow
+  without a stored token.
+- HTTPS is enforced neither for signaling nor for issued or received endpoints.
+- Issued access tokens lack `dataFlowId`, name the provider rather than the application as `aud`, and do not follow
+  RFC 9068.
+- Registration is left to the operator, outside the example, and Siglet's scheme is no defined authorization
+  profile.
+
+### Missing
+
+54 requirements are not implemented, or implemented only in part; the gap names the missing part.
+
+| Requirement | Basis | Gap |
+| --- | --- | --- |
+| [DPS-CON-002](#dps-con-002) | Contract | Transfer end not tracked |
+| [DPS-CON-004](#dps-con-004) | Contract | States do not reflect data access |
+| [DPS-STM-002](#dps-stm-002) | MUST | Push |
+| [DPS-STM-003](#dps-stm-003) | MUST | Push |
+| [DPS-STM-004](#dps-stm-004) | MUST | Push |
+| [DPS-STM-005](#dps-stm-005) | MUST | HTTP 500 without stored token; push unsupported |
+| [DPS-STM-006](#dps-stm-006) | MUST | Push unsupported; no own completion |
+| [DPS-STM-007](#dps-stm-007) | Contract / MAY | HTTP 500 on terminate without stored token |
+| [DPS-SEQ-001](#dps-seq-001) | Contract | Push unsupported |
+| [DPS-SEQ-002](#dps-seq-002) | Contract | Push unsupported |
+| [DPS-SEQ-004](#dps-seq-004) | Contract | No COMPLETED callback; push unsupported |
+| [DPS-SEQ-005](#dps-seq-005) | Contract | Tokens stay valid until expiry |
+| [DPS-SEQ-006](#dps-seq-006) | Contract | Push unsupported |
+| [DPS-SEQ-007](#dps-seq-007) | Contract | Resume issues and stores no token |
+| [DPS-MSG-001](#dps-msg-001) | MUST | Plain HTTP; TLS left to deployment |
+| [DPS-MSG-016](#dps-msg-016) | Contract / Schema | No address on resume; push unsupported |
+| [DPS-API-001](#dps-api-001) | Contract | Push |
+| [DPS-API-003](#dps-api-003) | MUST | Push |
+| [DPS-API-004](#dps-api-004) | Contract | Push |
+| [DPS-API-006](#dps-api-006) | MUST | Push |
+| [DPS-API-008](#dps-api-008) | Contract / Schema | Push unsupported |
+| [DPS-API-009](#dps-api-009) | MUST | Address on pull start accepted |
+| [DPS-API-010](#dps-api-010) | Contract / MUST | Push; Token Renewal properties required on receipt (DPS-TR-001) |
+| [DPS-API-011](#dps-api-011) | Contract / Schema | Push unsupported |
+| [DPS-API-013](#dps-api-013) | Contract | HTTP 500 without stored token; push unsupported |
+| [DPS-API-015](#dps-api-015) | Contract | Data access not restored |
+| [DPS-API-016](#dps-api-016) | Contract / Schema | Resumed address not used |
+| [DPS-API-017](#dps-api-017) | Contract | HTTP 500 without stored token; push unsupported |
+| [DPS-API-019](#dps-api-019) | Contract | Push |
+| [DPS-CB-001](#dps-cb-001) | MUST | No callbacks sent |
+| [DPS-CB-004](#dps-cb-004) | Contract | No COMPLETED callback |
+| [DPS-CB-005](#dps-cb-005) | Contract | No errored callback; no error criteria (Q-07) |
+| [DPS-REG-001](#dps-reg-001) | Contract | Registration by the operator |
+| [DPS-REG-003](#dps-reg-003) | Contract / MAY / Schema | No profile `type` for Siglet's scheme |
+| [DPS-REG-005](#dps-reg-005) | Contract / Schema | Registration by the operator |
+| [DPS-REG-006](#dps-reg-006) | Contract / Schema | Registration by the operator; HTTPS |
+| [DPS-REG-007](#dps-reg-007) | Contract / Schema | Registration by the operator |
+| [DPS-REG-008](#dps-reg-008) | Contract / Schema | Registration by the operator |
+| [DPS-EXT-001](#dps-ext-001) | MUST | `endpoint` required on receipt, which DSP leaves optional |
+| [DPS-HTTP-001](#dps-http-001) | Contract / MUST NOT | Profiles registered by the operator |
+| [DPS-HTTP-002](#dps-http-002) | MUST | Value not enforced; push |
+| [DPS-HTTP-003](#dps-http-003) | MUST | Issued endpoint scheme not checked |
+| [DPS-HTTP-004](#dps-http-004) | MUST | Received endpoint scheme not checked |
+| [DPS-HTTP-007](#dps-http-007) | MUST | HTTPS not enforced |
+| [DPS-HTTP-008](#dps-http-008) | MUST | Push unsupported |
+| [DPS-HTTP-010](#dps-http-010) | Schema | Property names (Q-08); `http://` |
+| [DPS-TR-006](#dps-tr-006) | MUST | Own refresh endpoint not checked; `allow_http` |
+| [DPS-TR-010](#dps-tr-010) | MUST | Renewed token lacks `dataFlowId` |
+| [DPS-TR-011](#dps-tr-011) | Schema | `http://` endpoints; property names (Q-08) |
+| [DPS-ATC-002](#dps-atc-002) | MUST / SHOULD / MAY | No `dataFlowId` (MUST) |
+| [DPS-ATC-003](#dps-atc-003) | MUST | `aud` is the provider, not the application |
+| [DPS-ATC-004](#dps-atc-004) | MUST | App does not check `aud` |
+| [DPS-ATC-008](#dps-atc-008) | MUST / MUST NOT / MAY | Not RFC 9068 (MUST) |
+| [DPS-ATC-011](#dps-atc-011) | MUST | No `dataFlowId` |
+
+### Open specification questions
+
+5 requirements cannot be assessed until an open question of the
+[requirements map](../../../docs/requirements-map.md#10-ambiguities-inconsistencies-and-unresolved-decisions) is
+resolved.
+
+| Requirement | Basis | Gap |
+| --- | --- | --- |
+| [DPS-MSG-003](#dps-msg-003) | Contract / Schema | Not required on started, suspend, resume, terminate; rejection not specified (Q-05) |
+| [DPS-MSG-010](#dps-msg-010) | Contract / Schema | Unsupported profile: HTTP 500; response not specified (Q-05) |
+| [DPS-MSG-011](#dps-msg-011) | Contract / Schema | Missing `claims` accepted; rejection not specified (Q-05) |
+| [DPS-REG-002](#dps-reg-002) | Unresolved conflict | Prose and schema conflict (Q-03); registration by the operator |
+| [DPS-TR-004](#dps-tr-004) | MUST | Bound to `counterPartyId`, a DID only if used (Q-10); no scenario |
+
+### Not verified
+
+32 requirements are implemented, but no passing TCK scenario or local test covers the part named.
+
+| Requirement | Basis | Gap |
+| --- | --- | --- |
+| [DPS-CON-001](#dps-con-001) | Contract | Pull only; no scenario mapped |
+| [DPS-STM-001](#dps-stm-001) | MUST | Not covered; SDK names INITIALIZED `INITIATING`, never reported |
+| [DPS-STM-008](#dps-stm-008) | MUST NOT | No scenario; rejections are HTTP 500 |
+| [DPS-STM-009](#dps-stm-009) | Contract | Pull only; no scenario mapped |
+| [DPS-STM-010](#dps-stm-010) | Contract | Pull only; no scenario mapped |
+| [DPS-STM-012](#dps-stm-012) | MUST | No scenario |
+| [DPS-SEQ-003](#dps-seq-003) | Contract | Endpoint and pulling not exercised |
+| [DPS-MSG-004](#dps-msg-004) | Contract / Schema | Invalid input not exercised |
+| [DPS-MSG-005](#dps-msg-005) | Contract / Schema | Invalid input not exercised |
+| [DPS-MSG-006](#dps-msg-006) | Contract / Schema | Invalid input not exercised |
+| [DPS-MSG-007](#dps-msg-007) | MUST / Schema | Invalid input not exercised |
+| [DPS-MSG-008](#dps-msg-008) | Contract / Schema | Invalid input not exercised |
+| [DPS-MSG-009](#dps-msg-009) | Contract / Schema | Invalid input not exercised; app ignores `datasetId` |
+| [DPS-MSG-012](#dps-msg-012) | Contract / Schema | No scenario |
+| [DPS-MSG-013](#dps-msg-013) | Contract / Schema | No scenario |
+| [DPS-MSG-015](#dps-msg-015) | Contract / Schema | PREPARING and STARTING not produced; SDK names INITIALIZED `INITIATING`, never reported |
+| [DPS-MSG-017](#dps-msg-017) | Contract / Schema | Never set; error bodies generic |
+| [DPS-API-007](#dps-api-007) | MUST | No scenario |
+| [DPS-API-014](#dps-api-014) | Contract / Schema | No scenario; `messageId` ignored |
+| [DPS-API-018](#dps-api-018) | Contract / Schema | No scenario; `messageId` ignored |
+| [DPS-EXT-002](#dps-ext-002) | Schema | No scenario; `@type` not checked on receipt |
+| [DPS-EXT-004](#dps-ext-004) | Schema | No scenario |
+| [DPS-HTTP-005](#dps-http-005) | Contract / MUST | Presenting and accepting not covered |
+| [DPS-HTTP-006](#dps-http-006) | MUST | No scenario mapped |
+| [DPS-HTTP-009](#dps-http-009) | MUST NOT | No scenario mapped |
+| [DPS-TR-002](#dps-tr-002) | MUST | No scenario |
+| [DPS-TR-007](#dps-tr-007) | MUST | Siglet's client not tested |
+| [DPS-TR-009](#dps-tr-009) | MUST / SHOULD | Invalid signature and DID mismatch (MUST) not covered |
+| [DPS-ATC-001](#dps-atc-001) | MUST / MUST NOT | No scenario |
+| [DPS-ATC-005](#dps-atc-005) | MUST | No mapped test |
+| [DPS-ATC-006](#dps-atc-006) | MAY / MUST / MUST NOT / SHOULD | Mappings may alter or collide (MUST NOT); not used by the example |
+| [DPS-ATC-007](#dps-atc-007) | MAY / MUST NOT | No scenario (MUST NOT) |
