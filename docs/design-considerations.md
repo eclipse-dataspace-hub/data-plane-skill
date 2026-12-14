@@ -73,7 +73,9 @@ reason in the implementation's documentation.
 - **Concurrency and scaling.** Whether several instances serve the same flows and share state, and how concurrent
   requests and transfer results for one flow are ordered.
 - **Exposure.** Whether the signaling endpoint and the data endpoint are exposed separately, to whom, and where TLS
-  ends (DPS-MSG-001).
+  ends (DPS-MSG-001, DPS-HTTP-003). The data plane may terminate TLS itself, or leave it to the deployment, for
+  example an ingress or reverse proxy, with the public `https://` URLs configured as the advertised and issued
+  endpoints. Either is valid; record the choice and what the deployment must provide.
 - **Authorization.** The scheme for signaling, which may be one of the optional profiles, and the mechanism for the
   data path.
 - **Tenancy.** Whether one deployment serves one or several participants or control planes.

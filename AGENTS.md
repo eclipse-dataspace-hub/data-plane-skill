@@ -5,8 +5,8 @@
 This repository provides an agent-friendly development package for implementing data planes that conform to the
 Eclipse Dataplane Signaling specification.
 
-It is not a control-plane implementation project. Production control-plane functionality belongs to
-Eclipse Dataspace Components (EDC).
+It is not a control-plane implementation project. Control-plane functionality is provided by other projects, like
+[Eclipse Dataspace Components (EDC)](https://github.com/eclipse-edc).
 
 ## Authoritative sources
 
@@ -171,14 +171,18 @@ Status values:
   map (a Q-item), for example a conflict between prose and schema. Name the question. Do not use this status for
   implementation gaps.
 - **Not applicable:** the requirement's applicability condition does not hold for the implementation.
-- **Not implemented:** the obligation is not implemented, or not in the default configuration.
+- **Not implemented:** the obligation is not implemented, or not in the default configuration, unless the
+  configuration is a documented deployment prerequisite (see "Requirements the deployment can meet" below).
 - **Implemented but unverified:** the obligation is fully implemented, but no passing TCK scenario or local test
   covers it.
 - **Partially verified:** passing TCK scenarios or local tests cover part of the obligation. Name the rest: the
   parts that are not implemented, and the parts that no passing scenario or test covers.
 - **Verified against the pinned baseline:** passing TCK scenarios and local tests together cover the obligation.
 
-Local tests count as evidence as much as TCK scenarios.
+Local tests count as evidence as much as TCK scenarios. A failed TCK scenario does not prevent verification if its
+recorded cause lies outside the requirement, namely a documented TCK/specification conflict, a role or transfer type
+the implementation does not support, or a step that exercises another requirement, and other passing scenarios or
+local tests cover the behavior the requirement describes. Name the scenario and the cause in the evidence.
 
 List every requirement of the map in the ledger. Mark a requirement as not applicable only if its applicability
 condition does not hold for the implementation, for example an optional profile it does not select, and state why.
@@ -196,6 +200,23 @@ what a status means:
   is not a reason.
 - **MUST, MUST NOT, Contract, Schema:** an unmet requirement that applies is a conformance gap.
 - **Mixed basis**, for example "MUST / SHOULD": name in the open gaps which part a gap concerns.
+- **Optional behavior within a requirement**, for example the PREPARING and STARTING states, which only asynchronous
+  preparation and startup use (MAY): the parts that concern only an option the implementation does not use are not
+  applicable and are not gaps. State this in the detail section.
+- **Unsupported roles and transfer types:** a data plane may support only some roles (provider, consumer) and transfer
+  types (push, pull), provided it advertises only those it supports (DPS-HTTP-001 for the HTTP profile). Requirements,
+  or parts of them, that concern only a role or transfer type it does not support are not applicable and are not
+  gaps. State the supported scope in the ledger.
+- **Requirements the deployment can meet:** transport security of the endpoints a data plane serves and advertises,
+  such as HTTPS for the signaling API (DPS-MSG-001) and for the data API (DPS-HTTP-003), may be provided by deployment
+  and configuration, for example by TLS termination at an ingress or reverse proxy with the public `https://` URLs
+  configured as the advertised and issued endpoints. This is a valid path; the implementation's README documents what
+  the deployment must provide. If the implementation provides the behavior itself, for example through TLS
+  configuration that the README documents as a deployment prerequisite, its status follows the evidence as usual. If
+  not, the status remains not implemented, the detail section states that deployment and configuration can cover it,
+  and the Conformance chapter lists it under "Missing" with the gap "Not implemented in the component, but may be
+  covered by deployment/configuration". Behavior of the implementation's own logic, such as rejecting received
+  `http://` addresses (DPS-HTTP-004), cannot be left to the deployment, although configuration may enable it.
 
 The pinned specification does not cite RFC 2119; reading its uppercase terms with their RFC 2119 meaning is this
 repository's interpretation.
@@ -258,11 +279,25 @@ control-plane behavior only as context needed to understand those obligations; d
 - Do not invent versions, commands, SDK capabilities, or protocol requirements. If an unresolved detail blocks
   implementation, identify the blocker and ask for clarification.
 - Keep changes focused; preserve unrelated user changes.
-- Surface errors explicitly. Do not hide failures behind success responses.
-- Use clear, concise failure messages; propagate failures and log those that cannot be returned to a caller. Follow
-  any error-reporting, exit-code or logging conventions given in your instructions.
+- Report failures as described in "Failure reporting".
 - Never commit credentials, tokens, or sensitive transfer data.
 - Use local fixtures and synthetic data for development.
+
+### Failure reporting
+
+Exit codes, diagnostic labels and log formats depend on the deployment and may have to follow existing application
+or organizational policies. Follow any such conventions given in your instructions. Without them, apply these
+defaults:
+
+- **Clear, concise messages:** state what failed and why, with the relevant identifier (configuration key, data flow
+  ID, URL), for example `TLS requires dataplane.tls.keystore.password when dataplane.tls.keystore.path is set`.
+- **Propagate, do not hide:** invalid configuration fails startup instead of falling back to a guessed default, and
+  invalid requests are rejected with the protocol-defined error response instead of a success response. Scripts
+  exit nonzero when a step they run fails.
+- **Log what cannot be returned:** failures in background work, such as transfers or callbacks, have no caller to
+  report to. Log them with the data flow ID and the cause. Where the protocol defines a way to report them, such as
+  an errored callback or a terminated flow, use it as well.
+- **No sensitive data:** never include credentials, tokens or transfer payloads in messages or logs.
 
 ## Development workflow
 
@@ -287,10 +322,10 @@ directory, not the repository root.
   `./tck/run-tck.sh` (requires Docker with Compose; runs the example, a mock OAuth server and the TCK in Docker
   Compose, and removes the environment). It runs the full pinned data-plane suite without exclusions, writes a
   per-scenario summary to `build/reports/tck/summary.txt`, and is not part of ordinary builds. Its last recorded run
-  passed 8 of 28 scenarios; see `examples/java-sdk/README.md` for the documented gaps, running against a SUT outside
-  Compose, and cleanup.
+  passed 8 of 28 scenarios; see `examples/java-sdk/README.md` for the documented gaps and cleanup.
 - New implementations: run the TCK through the shared setup in `tck/` by adding an implementation-specific Compose
-  file with the SUT and a `setup` service; see `tck/README.md`.
+  file with the SUT and a `setup` service; see `tck/README.md`, which also describes running the TCK against a SUT
+  outside Compose.
 - Siglet (`examples/siglet-file-sharing`): no local build; build and deployment of the file sharing app are
   described in the pinned remote repositories linked from its README. Conformance `./tck/run-tck.sh` (requires Docker
   with Compose) runs the full pinned suite against the unmodified Siglet image with a dev-mode Vault and a mock OAuth
@@ -301,7 +336,11 @@ Do not describe commands as available until they are implemented.
 ## Conformance and evidence
 
 - Use the pinned TCK and document applicable scenarios.
-- Never weaken assertions, skip applicable scenarios, or modify expected outcomes merely to obtain a passing result.
+- The shared TCK setup runs the full pinned data-plane suite by default, for every role, transfer type and profile.
+  Scenarios for behavior the data plane does not support are expected to fail; such failures are not defects. When
+  testing your implementation, you may exclude the TCK packages of transfer types it does not support with
+  `TCK_TEST_PACKAGES`; see [tck/README.md](tck/README.md#full-suite-and-expected-failures).
+- Never weaken assertions, exclude applicable scenarios, or modify expected outcomes merely to obtain a passing result.
 - Distinguish implementation failures from environment or dependency failures.
 - Record normative requirements not covered by the selected TCK and provide additional evidence where needed.
 - Report conformance against the specific baseline and scenarios exercised. A TCK pass is not proof of every requirement
@@ -317,13 +356,15 @@ Do not describe commands as available until they are implemented.
 - Raw TCK output is written to the implementation's `build/reports/tck/`. It is regenerated by every run and is not
   committed.
 - Record the reviewed result in the implementation's README under "Recorded TCK result": date, platform, pinned
-  versions, TCK parameters that differ from the defaults with their reason, the pass count, and every failed scenario
-  with its cause.
+  versions, TCK parameters that differ from the defaults with their reason (including excluded packages), the pass
+  count, and every failed scenario with its cause.
 - Classify each failure cause as one of: implementation defect, SDK or component limitation, unsupported optional
-  feature, TCK/specification conflict, or environment failure. Explain the cause; do not just repeat the TCK message.
+  feature, role or transfer type, TCK/specification conflict, or environment failure. Explain the cause; do not just
+  repeat the TCK message.
 - In the implementation ledger, cite TCK evidence by scenario ID and local tests by test class and method. Mark a
-  requirement as verified only if every scenario and test mapped to it passed and together they cover the obligation
-  (see the status values under "Implementation ledger structure"). For requirements the TCK does not exercise, add
+  requirement as verified only if every scenario and test mapped to it passed, or failed for a cause outside the
+  requirement, and together they cover the obligation (see the status values under "Implementation ledger
+  structure"). For requirements the TCK does not exercise, add
   local tests or record the missing evidence.
 - After updating the ledger, update its "Conformance" chapter (see "Implementation ledger structure"). Report its
   verdict in the final handoff rather than claiming conformance from a TCK pass count.

@@ -30,9 +30,9 @@ Notes:
 
 - The example uses synchronous preparation/startup only, SDK default in-memory stores, and does not implement
   suspension/resumption backend behavior. See its README for all limitations.
-- The SDK `v1.3.0`'s incomplete OAuth JWT claim enforcement (`iat` and `exp` not required) is accepted for now; `jti`
-  replay detection, a SHOULD, is not implemented for a stated reason. Do not treat that acceptance as profile
-  conformance, or add a separate claim-validation framework.
+- The SDK `v1.3.0` performs incomplete OAuth JWT claim enforcement, which the example inherits (`iat` and `exp` not
+  required, `jti` replay detection, a SHOULD, not implemented). Do not treat this as profile conformance, and e.g.
+  add a separate claim-validation framework for your implementation.
 
 ### Siglet
 

@@ -162,7 +162,7 @@ public final class BackendService implements AutoCloseable {
 
     private void transfer(String id, HttpRequest request) {
         try {
-            // Simulate transfer latency before HTTP; this is NOT an SDK persistence or signaling ordering guarantee.
+            // Simulate backend work and transfer latency before HTTP
             Thread.sleep(delayMillis);
             if (!active.contains(id)) {
                 return;

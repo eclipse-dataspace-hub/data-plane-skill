@@ -1,11 +1,11 @@
 # Siglet example: file sharing app (external)
 
 This example shows the **pre-built signaling component** approach (see the
-[integration approaches](../../AGENTS.md#choosing-an-integration-approach)). [Siglet](https://github.com/eclipse-dataplane-core/siglet)
-implements Data Plane Signaling and issues access tokens. The application implements only the data path: an HTTP
-endpoint that verifies Siglet-issued tokens and serves data. The reference application is the
-[file sharing app](https://github.com/eclipse-dataspace-hub/file-sharing-app), deployed together with Siglet in
-[JAD](https://github.com/FraunhoferISST/dataspace-hub-jad/tree/feat/file-sharing-integration).
+[integration approaches](../../AGENTS.md#choosing-an-integration-approach)).
+[Siglet](https://github.com/eclipse-dataplane-core/siglet) implements Data Plane Signaling and issues access tokens.
+The application implements only the data path: an HTTP endpoint that verifies Siglet-issued tokens and serves data.
+The reference application is the [file sharing app](https://github.com/eclipse-dataspace-hub/file-sharing-app), deployed
+together with Siglet in [JAD](https://github.com/FraunhoferISST/dataspace-hub-jad/tree/feat/file-sharing-integration).
 
 **This directory contains no application code.** The code is maintained in the remote repositories below and is not
 copied here. The only local artifact is a [TCK environment](#conformance-execution-and-evidence) that runs the pinned,
@@ -94,12 +94,15 @@ ID in the request path; `iss` is checked only if configured. See
 [Signaling API Authentication](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#signaling-api-authentication).
 Siglet sends no signaling requests itself, so it never obtains tokens for signaling.
 
-This is close to the receiver side of the [`oauth2_token_exchange`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-token-exchange)
+This is close to the receiver side of the
+[`oauth2_token_exchange`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-token-exchange)
 authorization profile, in which a broker mints scoped JWTs that receivers verify by signature, `iss`, `aud`, `exp` and
 `scope`. In the Core Platform Distribution `0.0.45` deployed by JAD, Siglet's signaling JWKS is that of jwtlet
-([`siglet-config.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/templates/edc/siglet-config.yaml#L76-L79)), which the distribution wires as an
-RFC 8693 token-exchange service ([`values.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/values.yaml#L72-L76)) and seeds with a mapping to
-the `dplane-signaling` scope ([`jwtlet-seed-job.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/templates/hooks/jwtlet-seed-job.yaml#L279-L284)).
+([`siglet-config.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/templates/edc/siglet-config.yaml#L76-L79)),
+which the distribution wires as an RFC 8693 token-exchange service
+([`values.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/values.yaml#L72-L76)) and seeds
+with a mapping to the `dplane-signaling` scope
+([`jwtlet-seed-job.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/templates/hooks/jwtlet-seed-job.yaml#L279-L284)).
 Siglet `v0.1.7` does not, however, claim to implement that profile, and it differs from the profile's receiver
 validation: keys and issuer come from static configuration rather than a registered `authorization` object, the
 issuer check is optional, and requests are associated with `sub` as the participant context rather than with
@@ -111,67 +114,64 @@ To build a data path for Siglet, adapt these steps to the transfer technology at
 
 ### 1. Configure the transfer type in Siglet
 
-Each supported `profile` maps to a transfer type with an `endpoint` (or `endpointMappings` selected by flow
-metadata), an `endpointType`, a `tokenSource` (`provider` for pull), and optional `claimMappings`. Configure it
-statically in Siglet's configuration file or per participant context through Siglet's management API; see
-[Transfer Type Resolution](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#transfer-type-resolution).
-The JAD fork's configuration for the file sharing app:
-
-```yaml
-transferTypes:
-  - transferType: "https://w3id.org/dspace-sig/profile/http-pull"
-    endpointType: "https://w3id.org/dspace-sig/profile/http-pull"
-    endpoint: "http://file-sharing-app.localhost/api/dataplane/files"
-    tokenSource: "provider"
-    txRenewalSupport: false
-    claimMappings:
-      - from: "flow.metadata.fileId"
-        to: "fileId"
-        optional: true
-      - from: "flow.participantContextId"
-        to: "participantContextId"
-        optional: false
-```
-
+Map each supported `profile` to a transfer type that names the data path's endpoint, the `endpointType`,
+`tokenSource` `provider` for pull, and any claim mappings (step 2). Configure it statically in Siglet's configuration
+file or per participant context through Siglet's management API; see
+[Transfer Type Resolution](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#transfer-type-resolution)
+and the [configuration reference](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#complete-configuration-reference).
 Use the [HTTP profile](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md)
-values for `transferType` and `endpointType`, as here. The endpoint uses plain HTTP because JAD runs locally; the
-specification requires HTTPS.
+URIs for the transfer type and `endpointType`.
+
+**File sharing app:** the JAD fork configures one `http-pull` transfer type with the app's
+`/api/dataplane/files` endpoint and two claim mappings in
+[`platform-override-values.yaml`](https://github.com/FraunhoferISST/dataspace-hub-jad/blob/6b52f184ea0d685d831a84efd29f600567b6226c/platform-override-values.yaml#L46-L65).
+The endpoint uses plain HTTP because JAD runs locally; the specification requires HTTPS.
 
 ### 2. Carry the data selection in token claims
 
 The data path receives nothing from signaling except the token, so everything it needs to select data must be in
-the token. For provider tokens, Siglet adds `agreementId`, `participantId`, `counterPartyId`, and `datasetId`. Flow
-metadata reaches the token only through explicit
+the token. Siglet already adds the flow's context to provider tokens, such as `datasetId` and `agreementId`; see
+[Custom Claims](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#custom-claims-data-flow-context).
+If these are enough to select the data, no further configuration is needed. Anything else, such as flow metadata,
+reaches the token only through explicit
 [claim mappings](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#claim-mapping)
-(CEL expressions on the `flow` variable). The file sharing app needs `participantContextId` (the owner of the file)
-and `fileId`. The control plane must put `fileId` into the start message's `metadata`. How it does so is
-control-plane configuration and is not shown in the pinned sources.
+on the transfer type. If claim mappings use values the control plane must supply, such as flow metadata, verify that
+the control plane implementation used can send them.
+
+**File sharing app:** the app needs `participantContextId`, the owner of the file, and `fileId`, mapped from
+`flow.participantContextId` and `flow.metadata.fileId`. The control plane must therefore put `fileId` into the start
+message's `metadata`; how it does so is not shown in the pinned sources.
+The `fileId` mapping is optional, so a flow without it still starts, but its token selects no file.
 
 ### 3. Verify tokens in the data path
 
 Follow Siglet's
 [token verification guidance](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#token-verification):
-verify the signature with the key from Siglet's public JWKS (`GET :8080/keys`) whose `kid` matches the token, and
-check `exp`, `iss`, and `aud`. The algorithm follows the Vault key type, `EdDSA` (Ed25519) by default. Use Siglet's
-`POST /tokens/verify` instead if revoked tokens must be rejected before they expire.
+verify tokens locally against Siglet's public JWKS, or use Siglet's verification endpoint if revoked tokens must be rejected before they expire.
 
-The file sharing app does this in
+**File sharing app:**
 [`SigletJwtDecoder`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/main/java/org/eclipse/dataspace/filesharing/token/SigletJwtDecoder.java)
-with Nimbus, because Spring Security does not support EdDSA. It checks the signature, `iss`, and the timestamps.
+verifies locally with Nimbus, because Spring Security does not support Siglet's EdDSA keys. It checks the signature,
+`iss`, and the timestamps.
 [`SecurityConfig`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/main/java/org/eclipse/dataspace/filesharing/config/SecurityConfig.java)
 applies this decoder only to `/api/dataplane/files`; the app's own file management API uses Keycloak tokens. Keep the
 two trust domains separate in the same way.
 
 ### 4. Serve data selected only by the token
 
+The data path uses the claims of the verified token to identify the data to serve, for example `datasetId`. The
+request itself should select nothing, such as through path or query parameters, so that a token cannot be used to
+read other data. Which claims identify the data depends on the application and the use case.
+
+**File sharing app:**
 [`FileSharingController`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/main/java/org/eclipse/dataspace/filesharing/api/FileSharingController.java)
-serves `GET /api/dataplane/files` without path or query parameters. It reads `participantContextId` and `fileId`
-from the verified token and returns the file with its content type, or HTTP 404 if no file matches. Because the
-request itself selects nothing, a token cannot be used to read other data.
+serves `GET /api/dataplane/files` without path or query parameters. It selects the file by the custom claims
+`participantContextId` and `fileId` and returns it with its content type, or HTTP 404 if no file matches. This
+selection is specific to the app and cannot be generalized.
 [`FileSharingApiIntegrationTest`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/test/java/org/eclipse/dataspace/filesharing/FileSharingApiIntegrationTest.java)
-covers the claim-based selection with mocked tokens.
+covers the claim-based selection with mocked tokens, and
 [`SecurityConfigurationIntegrationTest`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/test/java/org/eclipse/dataspace/filesharing/SecurityConfigurationIntegrationTest.java)
-covers the token checks with locally generated keys.
+the token checks with locally generated keys.
 
 ### 5. Consume on the other side
 
@@ -180,7 +180,7 @@ A consumer application obtains the current token from its own Siglet with
 token in the `Authorization` header to the endpoint from the DataAddress. It should reuse the token and fetch it
 again only when the endpoint answers HTTP 401; see
 [Consumer-Side Token Caching](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md#consumer-side-token-caching).
-The pinned sources contain no dedicated consumer application for the file sharing app.
+**File sharing app:** the pinned sources contain no dedicated consumer application.
 
 ## Building and running
 
@@ -188,8 +188,7 @@ Follow the pinned remote documentation:
 
 - The file sharing app's
   [README](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/README.md)
-  for building the image and deploying it with `kubectl apply -k k8s/`. The app requires MongoDB, Keycloak, and
-  Siglet.
+  for building the image and deploying it with `kubectl apply -k k8s/`. The app requires MongoDB, Keycloak, and Siglet.
 - The [JAD README](https://github.com/FraunhoferISST/dataspace-hub-jad/blob/6b52f184ea0d685d831a84efd29f600567b6226c/README.md)
   for the Kubernetes environment with control plane and Siglet.
 - Siglet's [README](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/README.md) and
@@ -210,10 +209,11 @@ Requirements: Linux or macOS with Bash, and Docker with the Compose plugin. Run 
 ./tck/run-tck.sh
 ```
 
-The script pulls the images and starts the Compose project `dps-tck-siglet`, runs all 28 scenarios without
-exclusions, stores redacted logs and `summary.txt` in `build/reports/tck`, and removes the environment. It exits 0
-only if every scenario passes, so it currently fails. `KEEP_TCK_ENV=1`, `TCK_WAIT` and `TCK_DEBUG` behave as described
-in the [shared runner](../../tck/README.md#runner-behavior); `SIGLET_LOG` sets Siglet's `RUST_LOG` (default `info`).
+The script pulls the images and starts the Compose project `dps-tck-siglet`, runs all 28 scenarios without exclusions,
+stores redacted logs and `summary.txt` in `build/reports/tck`, and removes the environment. It exits 0 only if every
+scenario passes, so it fails: scenarios for behavior Siglet does not support fail as
+[expected](../../tck/README.md#full-suite-and-expected-failures). `KEEP_TCK_ENV=1`, `TCK_WAIT` and `TCK_DEBUG` behave as described in the
+[shared runner](../../tck/README.md#runner-behavior); `SIGLET_LOG` sets Siglet's `RUST_LOG` (default `info`).
 
 | File | Purpose |
 | --- | --- |
@@ -222,9 +222,9 @@ in the [shared runner](../../tck/README.md#runner-behavior); `SIGLET_LOG` sets S
 | [`tck/vault-init.sh`](tck/vault-init.sh) | Enables Vault's transit engine and creates Siglet's signing key `signing-siglet` before Siglet starts. |
 | [`tck/setup.sh`](tck/setup.sh) | Obtains the TCK's signaling token and writes the TCK properties. |
 
-The environment is a local, synthetic fixture: plain HTTP, in-memory storage, dev-mode Vault
-(`hashicorp/vault:2.2.2`) with a synthetic root token, and `ghcr.io/navikt/mock-oauth2-server:7.0.2`. Configuration
-choices, each needed by Siglet rather than by the TCK alone:
+The environment is a local, synthetic fixture: plain HTTP, in-memory storage, dev-mode Vault (`hashicorp/vault:2.2.2`)
+with a synthetic root token, and `ghcr.io/navikt/mock-oauth2-server:7.0.2`. Configuration choices, each needed by Siglet
+rather than by the TCK alone:
 
 - **Signaling authorization enabled.** The mock OAuth server issues the TCK a token with `sub = tck-participant`,
   `aud = siglet` and `scope = dplane-signaling`, as Siglet requires. The signaling base URL is
@@ -285,15 +285,19 @@ These findings come from reading the pinned sources and, where noted, from the
 [recorded TCK result](#recorded-tck-result).
 
 - **No transfer reporting.** Siglet does not call the control plane's callback endpoints (confirmed by
-  `DP_C_PULL` 03-01). The data path cannot report
-  completion or errors, so a flow stays STARTED until a control plane terminates it. This suits data without a
-  defined end, or transfers whose end the consumer decides.
+  `DP_C_PULL` 03-01). The data path cannot report completion or errors, so a flow stays STARTED until a control plane
+  terminates it. This suits data without a defined end, or transfers whose end the consumer decides.
 - **Own signaling authorization scheme.** Siglet uses its own JWT scheme rather than one of the authorization
   profiles; see [Signaling authorization](#signaling-authorization). The TCK run passes with signaling authorization
   enabled, but the TCK does not test authorization.
 - **Suspension and resumption.** `/suspend` revokes the token. `/resume` uses the Rust SDK's default handler, which
-  returns STARTED without a new DataAddress, so the consumer appears to have no valid token afterwards. A
-  `/terminate` or second revocation after the token is gone fails with HTTP 500 (TCK run).
+  returns STARTED without a new DataAddress, so the consumer appears to have no valid token afterwards. A `/terminate`
+  or second revocation after the token is gone fails with HTTP 500 (TCK run).
+- **HTTPS left to the deployment.** Siglet serves its signaling API and refresh endpoint over plain HTTP and issues
+  the configured endpoint URLs without checking their scheme; the example's TCK and JAD setups use plain HTTP. A
+  deployment must terminate TLS, for example at an ingress, for Siglet and the data path, configure the public
+  `https://` URLs as the transfer type's endpoint and refresh endpoint, register the `https://` signaling URL, and
+  leave `allow_http` unset.
 - **Audience not checked.** The file sharing app does not check `aud`, which Siglet's guidance recommends. It also
   loads the JWKS on every request instead of caching it.
 - **Missing `fileId`.** The `fileId` claim mapping is optional. Without the metadata entry, `/start` succeeds, but

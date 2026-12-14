@@ -241,13 +241,15 @@ abnormal termination is left to the wire protocol specification (Q-07).
 ## 7. Registration and authorization
 
 Registration can be configuration-based, endpoint-based, or both. Neither endpoint registration nor a particular
-authorization mechanism is universally mandatory.
+authorization mechanism is universally mandatory. A data plane is therefore not required to register itself or to
+offer a registration endpoint: when it is registered through the control plane's configuration, it sends and receives
+no registration messages, and the obligations on those messages do not apply to it.
 
-Registration granularity is implementation-specific, for example per deployment or per participant, and
-authorization keys can be rotated by updating a registration. Security should be enforced in both signaling
-directions, at the network layer or with a mutual authorization profile; registration conveys the data needed to
-bootstrap authorization. A control plane MAY accept data-plane registration through configuration, applied in an
-implementation-specific way ([registration][s-registration], [configuration-based registration][s-dp-config]).
+Registration granularity is implementation-specific, for example per deployment or per participant, and authorization
+keys can be rotated by updating a registration. Security should be enforced in both signaling directions, at the network
+layer or with a mutual authorization profile; registration conveys the data needed to bootstrap authorization. A control
+plane MAY accept data-plane registration through configuration, applied in an implementation-specific way
+([registration][s-registration], [configuration-based registration][s-dp-config]).
 
 ### 7.1 Shared registration behavior
 
@@ -262,14 +264,14 @@ implementation-specific way ([registration][s-registration], [configuration-base
 
 | ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
 | --- | --- | --- | --- | --- | --- |
-| DPS-REG-005 | [Data-plane registration message][s-dp-reg] and [schema][j-dp-reg] | Contract / Schema | Supply string `dataplaneId` identifying the data plane. | Data-plane registration payload/configuration. | Check requiredness/type and stable registration identity. |
-| DPS-REG-006 | [Data-plane registration message][s-dp-reg] and [schema][j-dp-reg] | Contract / Schema | Supply string `endpoint`, the data-plane signaling endpoint; schema declares `format: uri`, while HTTPS is required as described in DPS-MSG-001. | Data-plane registration. | Check endpoint URI/TLS and any signaling subpath; whether `endpoint` is the base URL or a path below it is Q-11. |
-| DPS-REG-007 | [Data-plane registration message][s-dp-reg] and [profiles][s-profiles] | Contract / Schema | Supply `profiles` as an array of strings for supported transfer profiles; prose requires one or more. Profiles may be standard or dataspace-defined. | Data-plane registration. | Advertise actual supported profiles; schema alone permits an empty array (Q-03). |
-| DPS-REG-008 | [Data-plane registration message][s-dp-reg] and [schema][j-dp-reg] | Contract / Schema | Optional `labels` is an array of strings; prose says one or more when supplied. | Registration labels. | Exercise absence and nonempty labels; schema cardinality gap is Q-03. |
+| DPS-REG-005 | [Data-plane registration message][s-dp-reg] and [schema][j-dp-reg] | Contract / Schema | Supply string `dataplaneId` identifying the data plane. | Data planes that send a DataPlaneRegistrationMessage (DPS-REG-009). | Check requiredness/type and stable registration identity. |
+| DPS-REG-006 | [Data-plane registration message][s-dp-reg] and [schema][j-dp-reg] | Contract / Schema | Supply string `endpoint`, the data-plane signaling endpoint; schema declares `format: uri`, while HTTPS is required as described in DPS-MSG-001. | Data planes that send a DataPlaneRegistrationMessage (DPS-REG-009). | Check endpoint URI/TLS and any signaling subpath; whether `endpoint` is the base URL or a path below it is Q-11. |
+| DPS-REG-007 | [Data-plane registration message][s-dp-reg] and [profiles][s-profiles] | Contract / Schema | Supply `profiles` as an array of strings for supported transfer profiles; prose requires one or more. Profiles may be standard or dataspace-defined. | Data planes that send a DataPlaneRegistrationMessage (DPS-REG-009). | Advertise actual supported profiles; schema alone permits an empty array (Q-03). |
+| DPS-REG-008 | [Data-plane registration message][s-dp-reg] and [schema][j-dp-reg] | Contract / Schema | Optional `labels` is an array of strings; prose says one or more when supplied. | Labels in a DataPlaneRegistrationMessage the data plane sends (DPS-REG-009). | Exercise absence and nonempty labels; schema cardinality gap is Q-03. |
 | DPS-REG-009 | [Registration/update endpoint][s-dp-put] and [data-plane deletion][s-dp-delete] | Contract | If the control plane offers endpoint registration, the data plane may register by sending DataPlaneRegistrationMessage via `PUT /dataplanes` (HTTP 200 or generic HTTP 4xx); reusing `dataplaneId` updates the registration, as described in DPS-REG-001. It may deregister using `DELETE /dataplanes/:dataplaneId` (HTTP 204 or generic HTTP 4xx). | Optional data-plane registration client. | Exercise registration, replace-style update, and deregistration with a fixture. |
 
-Context, not a data-plane requirement: a control plane that supports endpoint registration MUST also support
-endpoint deletion ([data-plane deletion][s-dp-delete]).
+Context, not a data-plane requirement: a control plane that supports endpoint registration MUST also support endpoint
+deletion ([data-plane deletion][s-dp-delete]).
 
 ### 7.3 Control-plane registration with the data plane
 
@@ -284,10 +286,10 @@ endpoint deletion ([data-plane deletion][s-dp-delete]).
 
 ### 7.4 Authorization profile: OAuth 2 client credentials
 
-Source: the baseline profiles commit's
-[OAuth 2 Client Credentials Grant and Token Claims][p-oauth]. Authorization profiles are optional in general
-(implementations SHOULD use one of the defined profiles); these entries apply only to implementations that select
-`oauth2_client_credentials`. Other profiles in that document, such as `oauth2_token_exchange`, are not mapped.
+Source: the baseline profiles commit's [OAuth 2 Client Credentials Grant and Token Claims][p-oauth]. Authorization
+profiles are optional in general (implementations SHOULD use one of the defined profiles); these entries apply only to
+implementations that select `oauth2_client_credentials`. Other profiles in that document, such as
+`oauth2_token_exchange`, are not mapped.
 
 | ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
 | --- | --- | --- | --- | --- | --- |
@@ -327,7 +329,7 @@ and registered; those rules address profile authors, not data planes, and are no
 
 | ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
 | --- | --- | --- | --- | --- | --- |
-| DPS-HTTP-001 | [Transfer profiles][p-http-profiles] | Contract / MUST NOT | Advertise `https://w3id.org/dspace-sig/profile/http-push` and/or `https://w3id.org/dspace-sig/profile/http-pull` in the registration `profiles` (DPS-REG-007); the same values arrive as `profile` in prepare and start (DPS-MSG-010). Do not advertise a value for a direction that is not supported. | Data planes supporting this profile. | Check advertised values against the directions actually implemented. |
+| DPS-HTTP-001 | [Transfer profiles][p-http-profiles] | Contract / MUST NOT | Advertise `https://w3id.org/dspace-sig/profile/http-push` and/or `https://w3id.org/dspace-sig/profile/http-pull` in the registration `profiles` (DPS-REG-007); the same values arrive as `profile` in prepare and start (DPS-MSG-010). Do not advertise a value for a direction that is not supported. | Data planes supporting this profile that send a DataPlaneRegistrationMessage (DPS-REG-009). | Check advertised values against the directions actually implemented. |
 | DPS-HTTP-002 | [Endpoint type and DataAddress][p-http-address] | MUST | The DataAddress `endpointType` MUST be `https://w3id.org/dspace-sig/profile/http-pull` for a pull transfer and `https://w3id.org/dspace-sig/profile/http-push` for a push transfer. | Issuing party. | Check the endpoint type of generated pull and push addresses. |
 | DPS-HTTP-003 | [HTTP profile][p-http] and [endpoint type and DataAddress][p-http-address] | MUST | Serve the exposed data API over HTTPS; the DataAddress `endpoint` MUST be a valid HTTP URL using the HTTPS scheme. | Issuing party and receiving application. | Check the scheme of generated addresses and the TLS deployment of the data API. |
 | DPS-HTTP-004 | [Endpoint type and DataAddress][p-http-address] | MUST | A party receiving a DataAddress MUST reject it if its `endpoint` does not use the HTTPS scheme. The exact rejection response is not specified (Q-05). | Requesting party: consumer started notification for pull, provider start for push. | Send an `http://` address and check that it is rejected and no transfer begins. |
@@ -361,9 +363,9 @@ reads it as the `authorization` value of the DataAddress (Q-09).
 
 ### 8.3 Access Token Claims
 
-Support for the Access Token Claims profile is optional. It defines the claims of the access token in the
-DataAddress as an information model with JWT and opaque-token bindings. The HTTP profile adds that, when the token
-follows this profile, its `aud` SHOULD be the DataAddress `endpoint` or a URL that `endpoint` starts with
+Support for the Access Token Claims profile is optional. It defines the claims of the access token in the DataAddress
+as an information model with JWT and opaque-token bindings. The HTTP profile adds that, when the token follows this
+profile, its `aud` SHOULD be the DataAddress `endpoint` or a URL that `endpoint` starts with
 ([HTTP access token][p-http-token]).
 
 | ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |

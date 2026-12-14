@@ -6,7 +6,7 @@ An agent receives this repository together with a description of the concrete tr
 material here to understand the requirements, implement the data plane, and test it against the official
 Technology Compatibility Kit (TCK).
 
-It is not a control-plane implementation; production control-plane functionality belongs to
+It is not a control-plane implementation project. Control-plane functionality is provided by other projects, like
 [Eclipse Dataspace Components (EDC)](https://github.com/eclipse-edc).
 
 > **Status:** work in progress.
@@ -44,15 +44,8 @@ None of these are upgraded independently.
 
 1. Read [`AGENTS.md`](AGENTS.md) for scope and working rules; agents use it as their primary instruction file.
 2. Review [`docs/requirements-map.md`](docs/requirements-map.md) for what a conforming data plane must do.
-3. Compare the integration approaches in [`AGENTS.md`](AGENTS.md#choosing-an-integration-approach) and the examples in
-   [`examples/README.md`](examples/README.md).
-4. Explore the [Java SDK example](examples/java-sdk/README.md). To build and run its tests (Java 21+):
+3. Compare the integration approaches in [`AGENTS.md`](AGENTS.md#choosing-an-integration-approach).
+4. Explore the examples in [`examples/README.md`](examples/README.md).
 
-   ```bash
-   cd examples/java-sdk
-   ./gradlew build
-   ```
-
-   Running the application and the TCK requires OAuth and network configuration; see the example's README.
-
-The Java example is a synthetic development fixture, not a production data plane, and does not claim conformance.
+The examples are provided to illustrate the integration approaches and to help agents get started. They are not intended
+as production-ready implementations, and they may not cover all requirements.

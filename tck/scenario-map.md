@@ -168,7 +168,8 @@ No scenario gives evidence for these obligations; cover them with local tests or
 - Optional message fields `labels` and `metadata` (DPS-MSG-012/013), and the uniqueness of `messageId`.
 - DataAddress serialization (DPS-EXT-001/002/004), and DataAddress content beyond presence in the base scenarios.
 - Registration (DPS-REG-*) and authorization profiles (DPS-OAUTH-*).
-- HTTP profile: HTTPS for data endpoints and rejection of `http://` addresses (DPS-HTTP-003/004), ignoring unknown properties (DPS-HTTP-006), push addresses
-  (DPS-HTTP-008), `metadata` independence (DPS-HTTP-009), consumer-side renewal and client authentication
-  (DPS-TR-005 to DPS-TR-008), sender-constrained refresh tokens (DPS-TR-004), and Access Token Claims (DPS-ATC-*).
+- HTTP profile: HTTPS for data endpoints and rejection of `http://` addresses (DPS-HTTP-003/004), ignoring unknown
+  properties (DPS-HTTP-006), push addresses (DPS-HTTP-008), `metadata` independence (DPS-HTTP-009), consumer-side
+  renewal and client authentication (DPS-TR-005 to DPS-TR-008), sender-constrained refresh tokens (DPS-TR-004), and
+  Access Token Claims (DPS-ATC-*).
 - Actual data transfer: the TCK never reads pulled data or receives pushed data.

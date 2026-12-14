@@ -11,8 +11,9 @@ services:
       setup:
         condition: service_completed_successfully
     environment:
-      # Environment variables override the properties file, so the full data-plane suite always runs.
-      DATASPACETCK_TEST_PACKAGE: org.eclipse.dataspacetck.dps.verification.dataplane
+      # Environment variables override the properties file, so only run-tck.sh selects the tests: the
+      # full data-plane suite by default, or the packages chosen with TCK_TEST_PACKAGES.
+      DATASPACETCK_TEST_PACKAGE: ${TCK_PACKAGE_SELECTION:-org.eclipse.dataspacetck.dps.verification.dataplane}
       DATASPACETCK_DPS_LOCAL_CONNECTOR: "false"
       DATASPACETCK_HOST: 0.0.0.0
       DATASPACETCK_PORT: "8083"

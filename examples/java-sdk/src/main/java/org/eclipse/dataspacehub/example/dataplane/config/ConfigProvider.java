@@ -41,7 +41,7 @@ public class ConfigProvider {
     }
 
     private String configValueFromEnv(String key) {
-        var envKey = key.toUpperCase().replace(".", "_");
+        var envKey = key.toUpperCase().replace('.', '_').replace('-', '_');
         return System.getenv(envKey);
     }
 
