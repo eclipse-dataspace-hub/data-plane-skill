@@ -1,7 +1,7 @@
 # Siglet example: file sharing app (external)
 
 This example shows the **pre-built signaling component** approach (see the
-[integration approaches](../../AGENTS.md#choosing-an-integration-approach)).
+[integration approaches](../../SKILL.md#choosing-an-integration-approach)).
 [Siglet](https://github.com/eclipse-dataplane-core/siglet) implements Data Plane Signaling and issues access tokens.
 The application implements only the data path: an HTTP endpoint that verifies Siglet-issued tokens and serves data.
 The reference application is the [file sharing app](https://github.com/eclipse-dataspace-hub/file-sharing-app), deployed
@@ -36,7 +36,7 @@ Choose Siglet when access to an HTTP endpoint protected by a bearer token is eno
 pulls the data actively, and the data plane does not need to move, transform, or track data itself. In return, the
 data path needs no signaling code. Choose an SDK-based approach (see the [Java SDK example](../java-sdk/README.md))
 when the data plane must push data, run its own transfer logic, or report transfer progress such as completion.
-Evaluate against the criteria in [AGENTS.md](../../AGENTS.md#choosing-an-integration-approach) and record the decision.
+Evaluate against the criteria in [SKILL.md](../../SKILL.md#choosing-an-integration-approach) and record the decision.
 
 ## Architecture
 
@@ -200,7 +200,7 @@ Follow the pinned remote documentation:
 The `tck/` directory runs the pinned [DPS TCK `v1.3.3`](https://github.com/eclipse-dataspacetck/dps-tck/tree/v1.3.3)
 data-plane suite against the image `ghcr.io/eclipse-dataplane-core/siglet:0.1.7`, using the shared
 [TCK setup](../../tck/README.md). It is a reference run of the component as configured here: it shows which signaling
-obligations Siglet meets under this repository's baseline, not that the file sharing app or a JAD deployment conforms.
+obligations Siglet meets under this skill's baseline, not that the file sharing app or a JAD deployment conforms.
 The TCK acts as control plane and data client; no data is fetched from the transfer endpoint.
 
 Requirements: Linux or macOS with Bash, and Docker with the Compose plugin. Run from this directory:
@@ -252,7 +252,8 @@ rather than by the TCK alone:
 | Non-default TCK parameters | `DP_*_PULL_*_PROFILE` = `https://w3id.org/dspace-sig/profile/http-pull` for the 11 base pull scenarios, because Siglet only knows the configured profile URI; see [known TCK issue 3](../../tck/scenario-map.md#known-tck-issues). `counterparty.id` = the TCK's client DID, so that token renewal accepts the TCK as the flow's counterparty. |
 | Result | **9 of 28** passed |
 
-Classifications follow [AGENTS.md](../../AGENTS.md#recording-conformance-results).
+Classifications follow
+[conformance-and-evidence.md](../../references/conformance-and-evidence.md#recording-conformance-results).
 
 | Scenarios | Result | Classification | Cause |
 | --- | --- | --- | --- |

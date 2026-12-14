@@ -8,8 +8,8 @@ and its referenced message schemas on 2026-11-23. The specification remains auth
 implementation-oriented paraphrases, not new protocol rules or a claim of conformance.
 
 The map is independent of any implementation language, SDK, or example. It records only obligations derived from the
-pinned sources in [AGENTS.md](../AGENTS.md). SDK support, implementation references, test/TCK evidence, and status
-belong in a separate ledger maintained by each implementation, keyed by the requirement IDs below.
+pinned sources in [SKILL.md](../SKILL.md#shared-baseline). SDK support, implementation references, test/TCK evidence,
+and status belong in a separate ledger maintained by each implementation, keyed by the requirement IDs below.
 
 The baseline also pins profiles commit
 [`cec9098523cdb1e955d848aa299e6b0d26bb57bb`](https://github.com/eclipse-dataplane-signaling/profiles/tree/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications)
@@ -36,7 +36,7 @@ profiles, authorization profiles, or a backend wire protocol.
 - Suggested checks are **local test ideas**, not prescribed test cases, existing tests, TCK mappings, test results, or
   extra requirements. How behavior not covered by the TCK is verified depends on the transfer technology and the
   implementation, and is recorded in the implementation's ledger (see
-  [Conformance and evidence](../AGENTS.md#conformance-and-evidence) in AGENTS.md).
+  [conformance-and-evidence.md](conformance-and-evidence.md)).
 - Non-normative examples are not evidence of correct protocol behavior.
 
 ## 1. Transfer concepts and wire-protocol boundaries

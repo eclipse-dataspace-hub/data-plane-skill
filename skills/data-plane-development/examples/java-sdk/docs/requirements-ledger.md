@@ -1,12 +1,12 @@
 # Java SDK example: requirements ledger
 
 This ledger records SDK support, implementation references, evidence, and status for the Java SDK example against
-the generic [requirements map](../../../docs/requirements-map.md). Requirement IDs, obligations, and sources are
+the generic [requirements map](../../../references/requirements-map.md). Requirement IDs, obligations, and sources are
 defined there; this file only tracks how this example addresses them.
 
 Baseline: signaling `v1.0-RC4`, Java SDK `v1.3.0`, TCK `v1.3.3`, profiles commit
 `cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` and the HTTP transfer profile (see the
-[shared baseline](../../../AGENTS.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
+[shared baseline](../../../SKILL.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
 Every requirement of the map has an entry below, with SDK support checked against the pinned SDK source. TCK
 evidence is mapped to requirement IDs through the shared [scenario map](../../../tck/scenario-map.md); see
 [TCK evidence by requirement](#tck-evidence-by-requirement). The [Conformance](#conformance) chapter at the end
@@ -21,18 +21,18 @@ Every requirement in the map has an entry, here or in the profile sections below
 section. Add both for each requirement added to the map, and update them when the implementation, the evidence or
 the baseline changes.
 
-Use SDK support values `Handled`, `Partial`, `Application-owned`, or `Unresolved`. Use status values `Unresolved`,
-`Not applicable`, `Not implemented`, `Implemented but unverified`, `Partially verified`, or `Verified against the
-pinned baseline`. `Unresolved` marks a requirement whose assessment depends on an open question of the requirements
-map; the status values are defined in [AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). A verified
-entry needs evidence appropriate to the obligation, not merely a passing build. A partially verified entry names the
-parts that are not implemented or not covered by passing evidence. A not applicable entry states why the requirement's
+Use SDK support values `Handled`, `Partial`, `Application-owned`, or `Unresolved`. Use status values `Unresolved`, `Not
+applicable`, `Not implemented`, `Implemented but unverified`, `Partially verified`, or `Verified against the pinned
+baseline`. `Unresolved` marks a requirement whose assessment depends on an open question of the requirements map; the
+status values are defined in [implementation-ledger.md](../../../references/implementation-ledger.md). A verified entry
+needs evidence appropriate to the obligation, not merely a passing build. A partially verified entry names the parts
+that are not implemented or not covered by passing evidence. A not applicable entry states why the requirement's
 applicability condition does not hold.
 
 The Basis column repeats the requirement's basis from the map. A status records implementation and evidence, not
 conformance: an unused MAY option is not applicable, an unmet SHOULD is not implemented with its reason stated, and
 only unmet MUST, MUST NOT, Contract or Schema requirements are conformance gaps (see
-[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure)).
+[implementation-ledger.md](../../../references/implementation-ledger.md)).
 
 | Requirement | Basis | Status | Open gaps |
 | --- | --- | --- | --- |
@@ -726,7 +726,7 @@ and checks flow ownership, passed the same 8/28 with the Compose setup and with 
 
 ## HTTP transfer profile (DPS-HTTP-*, DPS-TR-*, DPS-ATC-*)
 
-Obligations are defined in section 8 of the [requirements map](../../../docs/requirements-map.md). The example
+Obligations are defined in section 8 of the [requirements map](../../../references/requirements-map.md). The example
 implements the HTTP profile through the [stand-in backend](../README.md#stand-in-backend) in both directions and
 roles, without access tokens and without the optional Token Renewal and Access Token Claims profiles. The SDK has no
 HTTP-profile support; all entries are application-owned. HTTPS on the data path is opt-in: by default the example
@@ -937,7 +937,7 @@ under every requirement it maps to, although it usually fails at one step; the
 DPS-API-020 and DPS-MSG-018 (status polling) and on accepting the TCK's message fields. Requirements not listed have
 no TCK evidence. A row with passed scenarios only is still not verified unless the scenarios and local tests together
 cover the whole obligation. A failed scenario prevents verification unless its recorded cause lies outside the
-requirement (see [AGENTS.md](../../../AGENTS.md#implementation-ledger-structure)). The ledger entries give
+requirement (see [implementation-ledger.md](../../../references/implementation-ledger.md)). The ledger entries give
 each status and name the parts not covered.
 
 | Requirement ID | Passed | Failed |
@@ -982,11 +982,12 @@ each status and name the parts not covered.
 
 ## Selected OAuth profile (DPS-OAUTH-*)
 
-Obligations are defined in section 7.4 of the [requirements map](../../../docs/requirements-map.md); the obligation notes
-below restate them only as context for this example's findings. DPS-OAUTH-002 records a schema limitation rather
-than an obligation of its own; the required fields it refers to are tracked under DPS-OAUTH-001. Profile rules
-outside the map remain unmapped; the TCK does not test authorization profiles. Relevant SDK reference:
-[`Oauth2ClientCredentialsAuthorization`, v1.3.0](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
+Obligations are defined in section 7.4 of the [requirements map](../../../references/requirements-map.md); the
+obligation notes below restate them only as context for this example's findings. DPS-OAUTH-002 records a schema
+limitation rather than an obligation of its own; the required fields it refers to are tracked under DPS-OAUTH-001.
+Profile rules outside the map remain unmapped; the TCK does not test authorization profiles. Relevant SDK reference:
+[`Oauth2ClientCredentialsAuthorization`,
+v1.3.0](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
 All entries have at most partial local evidence and no TCK evidence.
 
 Claim validation gaps are recorded under DPS-OAUTH-005 and DPS-OAUTH-006 (MUST requirements the SDK does not fully
@@ -1054,11 +1055,11 @@ limitations, not production security or verified protocol behavior.
 
 ## Conformance
 
-**Verdict: not conformant** against signaling `v1.0-RC4` and profiles commit
-`cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` and the HTTP transfer profile. The chapter
-summarizes the ledger above following the rule in [AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). MAY
-requirements, the SHOULD requirements not followed for a stated reason (DPS-TR-005), and requirements
-that are not applicable or verified are not listed.
+**Verdict: not conformant** against signaling `v1.0-RC4` and profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb`
+with `oauth2_client_credentials` and the HTTP transfer profile. The chapter summarizes the ledger above following the
+rule in [implementation-ledger.md](../../../references/implementation-ledger.md). MAY requirements, the SHOULD
+requirements not followed for a stated reason (DPS-TR-005), and requirements that are not applicable or verified are not
+listed.
 
 Main gaps:
 
@@ -1099,7 +1100,7 @@ Main gaps:
 ### Open specification questions
 
 14 requirements cannot be assessed until an open question of the
-[requirements map](../../../docs/requirements-map.md#10-ambiguities-inconsistencies-and-unresolved-decisions) is
+[requirements map](../../../references/requirements-map.md#10-ambiguities-inconsistencies-and-unresolved-decisions) is
 resolved.
 
 | Requirement | Basis | Gap |

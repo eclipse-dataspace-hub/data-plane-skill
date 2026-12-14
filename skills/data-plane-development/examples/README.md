@@ -2,8 +2,8 @@
 
 This index lists the example data planes, the integration approach each one demonstrates, the versions it was built
 and tested with, and its status. The integration approaches and how to choose one are described in
-[AGENTS.md](../AGENTS.md#choosing-an-integration-approach). Every example must meet the obligations in the
-[requirements map](../docs/requirements-map.md) against the [shared baseline](../AGENTS.md#shared-baseline).
+[SKILL.md](../SKILL.md#choosing-an-integration-approach). Every example must meet the obligations in the
+[requirements map](../references/requirements-map.md) against the [shared baseline](../SKILL.md#shared-baseline).
 
 Each example demonstrates the integration around a data path, not the data path itself: the SDK-based example
 uses a synthetic stand-in backend, and the Siglet example references an existing application. Replace the data path
@@ -11,12 +11,12 @@ with the actual transfer technology. Each example documents the directions and r
 
 The examples only demonstrate the integration approaches and help agents get started. They are not finished
 implementations and not conformant; do not deliver or extend one as is. See
-[Role of the examples](../AGENTS.md#role-of-the-examples).
+[Role of the examples](../SKILL.md#role-of-the-examples).
 
 ## Examples
 
-Versions listed below are the ones each example was built and tested with. They are guidance for a new data plane;
-the person instructing the agent decides which versions it uses (see the [shared baseline](../AGENTS.md#shared-baseline)).
+Versions listed below are the ones each example was built and tested with. They are guidance for a new data plane; the
+person instructing the agent decides which versions it uses (see the [shared baseline](../SKILL.md#shared-baseline)).
 
 ### Java SDK
 
@@ -26,7 +26,7 @@ the person instructing the agent decides which versions it uses (see the [shared
 | Location | Local: [`java-sdk`](java-sdk/README.md); ledger: [`java-sdk/docs/requirements-ledger.md`](java-sdk/docs/requirements-ledger.md) |
 | SDK | [dataplane-sdk-java](https://github.com/eclipse-dataplane-core/dataplane-sdk-java), `v1.3.0` |
 | Toolchain | Java 21 or higher (tested with Eclipse Temurin 25), Gradle wrapper 9.9.2; see [versions](java-sdk/README.md#2-versions-and-prerequisites) |
-| Signaling authorization | [`oauth2_client_credentials`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant) profile, chosen as a commonly used profile; mapped in the [requirements map](../docs/requirements-map.md#74-authorization-profile-oauth-2-client-credentials) |
+| Signaling authorization | [`oauth2_client_credentials`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-client-credentials-grant) profile, chosen as a commonly used profile; mapped in the [requirements map](../references/requirements-map.md#74-authorization-profile-oauth-2-client-credentials) |
 | Data path | [Stand-in HTTP backend](java-sdk/README.md#stand-in-backend): HTTP push and pull, both roles; HTTPS is optional and off by default (development-only deviation) |
 | Conformance | `./tck/run-tck.sh` with the [shared TCK setup](../tck/README.md); 8 of 28 scenarios pass ([gaps](java-sdk/README.md#recorded-tck-result)); not conformant ([missing requirements](java-sdk/docs/requirements-ledger.md#conformance)) |
 

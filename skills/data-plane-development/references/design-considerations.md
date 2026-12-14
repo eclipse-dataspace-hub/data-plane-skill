@@ -6,8 +6,8 @@ component structure, technology or deployment: a data plane may be a new service
 and the transfer technology, environment and project conventions decide how the responsibilities are realized.
 
 Obligations are defined in the [requirements map](requirements-map.md); this document only groups them. General
-rules for implementing them are in [AGENTS.md](../AGENTS.md#implementation-principles), and the integration approaches
-and how to choose one in [AGENTS.md](../AGENTS.md#choosing-an-integration-approach).
+rules for implementing them are in [SKILL.md](../SKILL.md#implementation-principles), and the integration approaches
+and how to choose one in [SKILL.md](../SKILL.md#choosing-an-integration-approach).
 
 ## Responsibilities
 
@@ -55,16 +55,16 @@ these points:
 
 ## Decisions to make and record
 
-The specification leaves the following open. None has a default in this repository; decide each based on the
+The specification leaves the following open. None has a default in this skill; decide each based on the
 transfer at hand and the environment, ask where the instructions do not settle it, and record the decision and its
 reason in the implementation's development log (see
-[AGENTS.md](../AGENTS.md#documenting-steps-and-decisions)).
+[SKILL.md](../SKILL.md#documenting-steps-and-decisions)).
 
 - **Embedding.** A standalone service, or part of an existing application or platform? Which existing parts, such as
   authentication, persistence, configuration, logging or tests, does the data plane reuse?
 - **Integration approach.** SDK-based, a pre-built component, or an implementation without either, and which
   responsibilities that leaves to the application; see
-  [Choosing an integration approach](../AGENTS.md#choosing-an-integration-approach).
+  [Choosing an integration approach](../SKILL.md#choosing-an-integration-approach).
 - **Roles and directions.** Provider, consumer or both; push, pull or both; finite or non-finite data.
 - **Synchronous or asynchronous transitions.** Whether prepare and start complete within the request or report later
   through callbacks (DPS-STM-011, DPS-STM-013). This depends on how long the transfer technology needs to provision

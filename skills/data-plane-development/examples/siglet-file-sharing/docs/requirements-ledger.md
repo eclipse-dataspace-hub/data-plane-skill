@@ -1,11 +1,11 @@
 # Siglet example: requirements ledger
 
-This ledger records how the [Siglet file sharing example](../README.md) addresses the generic
-[requirements map](../../../docs/requirements-map.md). Requirement IDs, obligations, and sources are defined there;
-this file only tracks component support, the data path's share, and evidence.
+This ledger records how the [Siglet file sharing example](../README.md) addresses the generic [requirements
+map](../../../references/requirements-map.md). Requirement IDs, obligations, and sources are defined there; this file
+only tracks component support, the data path's share, and evidence.
 
 Baseline: signaling `v1.0-RC4`, TCK `v1.3.3`, profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` (see the
-[shared baseline](../../../AGENTS.md#shared-baseline)). Signaling authorization uses Siglet's own scheme, not an
+[shared baseline](../../../SKILL.md#shared-baseline)). Signaling authorization uses Siglet's own scheme, not an
 authorization profile (see [Authorization profiles](#authorization-profiles)). Siglet supports the pull transfer
 type in both roles; requirements that concern only push are not applicable (DPS-HTTP-001). Registration is handled
 outside Siglet, depending on the control plane used, so the requirements on registration messages and endpoints are
@@ -43,18 +43,18 @@ extractor of the Rust SDK's web framework, axum.
 HTTP 200 on success, 404 for an unknown flow, 409 for an existing flow, and 500 for any other error, including handler
 errors for invalid input or an unsupported transfer type. Generic HTTP 4xx client errors are therefore reported as 500.
 
-Use component support values `Handled`, `Partial`, `Application-owned`, `Not handled`, `Conflict`, or `Unresolved`.
-Use status values `Unresolved`, `Not applicable`, `Not implemented`, `Implemented but unverified`, `Partially
-verified`, or `Verified against the pinned baseline`. `Unresolved` marks a requirement whose assessment depends on an
-open question of the requirements map; the status values are defined in
-[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). A partially verified entry names the parts that are
-not implemented or not covered by passing evidence. A not applicable entry states why the requirement's applicability
-condition does not hold.
+Use component support values `Handled`, `Partial`, `Application-owned`, `Not handled`, `Conflict`, or `Unresolved`. Use
+status values `Unresolved`, `Not applicable`, `Not implemented`, `Implemented but unverified`, `Partially verified`, or
+`Verified against the pinned baseline`. `Unresolved` marks a requirement whose assessment depends on an open question of
+the requirements map; the status values are defined in
+[implementation-ledger.md](../../../references/implementation-ledger.md). A partially verified entry names the parts
+that are not implemented or not covered by passing evidence. A not applicable entry states why the requirement's
+applicability condition does not hold.
 
 The Basis column repeats the requirement's basis from the map. A status records implementation and evidence, not
 conformance: an unused MAY option is not applicable, an unmet SHOULD is not implemented with its reason stated, and
 only unmet MUST, MUST NOT, Contract or Schema requirements are conformance gaps (see
-[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure)).
+[implementation-ledger.md](../../../references/implementation-ledger.md)).
 
 | Requirement | Basis | Status | Open gaps |
 | --- | --- | --- | --- |
@@ -774,11 +774,11 @@ requirements map, so no entries track it. Observations for Siglet's scheme:
 
 ## HTTP transfer profile
 
-Obligations are defined in section 8 of the [requirements map](../../../docs/requirements-map.md). Siglet issues and
-receives HTTP-profile DataAddresses with Token Renewal; it does not move data. Token generation, renewal and the
+Obligations are defined in section 8 of the [requirements map](../../../references/requirements-map.md). Siglet issues
+and receives HTTP-profile DataAddresses with Token Renewal; it does not move data. Token generation, renewal and the
 refresh client are in Siglet's dependency [facet](https://docs.rs/crate/dsdk-facet-core/0.1.1/source/src/)
-(`dsdk-facet-core` `0.1.1`, pinned by Siglet's `Cargo.lock`). The file sharing app is the receiving application for
-pull and verifies Siglet's tokens itself (`SigletJwtDecoder`). Entries describe Siglet's default renewal mode; in
+(`dsdk-facet-core` `0.1.1`, pinned by Siglet's `Cargo.lock`). The file sharing app is the receiving application for pull
+and verifies Siglet's tokens itself (`SigletJwtDecoder`). Entries describe Siglet's default renewal mode; in
 `tx_renewal_support` mode, Siglet uses Tractus-X/EDC property names instead, which neither profile schema allows.
 
 | Requirement | Basis | Status | Open gaps |
@@ -1024,17 +1024,16 @@ The run exercises Siglet only, not the file sharing app's data path. Raw reports
 ## TCK evidence by requirement
 
 Derived from the 2026-12-07 run through the [scenario map](../../../tck/scenario-map.md). A failed scenario is listed
-under every requirement it maps to, although it usually fails at one step; the
-[recorded result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on
-routes below the base URL (DPS-MSG-002), status polling (DPS-API-020, DPS-MSG-018) and accepting the TCK's valid
-message fields (DPS-MSG-003 to DPS-MSG-011); the passed scenarios are evidence for these, and their prepare, start and
-resume responses for the checked `dataFlowId` and `state` (DPS-MSG-014, DPS-MSG-015). Requirements not listed have
-no TCK evidence. A row with passed scenarios only is still not verified unless the scenarios cover the whole
-obligation. A failed scenario prevents verification unless its recorded cause lies outside the requirement, such as
-push, which Siglet does not support, or a step that exercises another requirement (see
-[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure)). The ledger entries give each status and name the
-parts not covered. `DP_C_HTTP_PULL` 02-01
-maps to no requirement ([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)).
+under every requirement it maps to, although it usually fails at one step; the [recorded
+result](../README.md#recorded-tck-result) gives the cause. Every scenario additionally depends on routes below the base
+URL (DPS-MSG-002), status polling (DPS-API-020, DPS-MSG-018) and accepting the TCK's valid message fields (DPS-MSG-003
+to DPS-MSG-011); the passed scenarios are evidence for these, and their prepare, start and resume responses for the
+checked `dataFlowId` and `state` (DPS-MSG-014, DPS-MSG-015). Requirements not listed have no TCK evidence. A row with
+passed scenarios only is still not verified unless the scenarios cover the whole obligation. A failed scenario prevents
+verification unless its recorded cause lies outside the requirement, such as push, which Siglet does not support, or a
+step that exercises another requirement (see [implementation-ledger.md](../../../references/implementation-ledger.md)).
+The ledger entries give each status and name the parts not covered. `DP_C_HTTP_PULL` 02-01 maps to no requirement
+([known TCK issue 6](../../../tck/scenario-map.md#known-tck-issues)).
 
 | Requirement ID | Passed | Failed |
 | --- | --- | --- |
@@ -1088,7 +1087,7 @@ with the HTTP transfer profile, Token Renewal and Access Token Claims; signaling
 Siglet supports the pull transfer type in both roles; requirements that concern only push are not applicable
 (DPS-HTTP-001). Registration is handled outside Siglet, depending on the control plane used, so the requirements on
 registration messages and endpoints are not applicable. The chapter summarizes the ledger above following the rule in
-[AGENTS.md](../../../AGENTS.md#implementation-ledger-structure). MAY requirements, SHOULD requirements that are
+[implementation-ledger.md](../../../references/implementation-ledger.md). MAY requirements, SHOULD requirements that are
 followed or not followed for a stated reason, and requirements that are not applicable or verified are not listed.
 DPS-TR-001 is not listed: its gap concerns the optional (MAY) properties, whose rejection on receipt is listed under
 DPS-API-010.
@@ -1141,7 +1140,7 @@ Main gaps:
 ### Open specification questions
 
 6 requirements cannot be assessed until an open question of the
-[requirements map](../../../docs/requirements-map.md#10-ambiguities-inconsistencies-and-unresolved-decisions) is
+[requirements map](../../../references/requirements-map.md#10-ambiguities-inconsistencies-and-unresolved-decisions) is
 resolved.
 
 | Requirement | Basis | Gap |

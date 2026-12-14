@@ -80,7 +80,7 @@ exercise the SDK integration, which is what the example demonstrates; replace it
 no protocol requirements.
 
 It follows the [HTTP Transfer Profile](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md)
-(section 8.1 of the [requirements map](../../docs/requirements-map.md#81-http-profile)) with the `profile` and
+(section 8.1 of the [requirements map](../../references/requirements-map.md#81-http-profile)) with the `profile` and
 `endpointType` values `https://w3id.org/dspace-sig/profile/http-push` and `…/http-pull`, in both roles. The optional
 Token Renewal and Access Token Claims profiles are not used.
 
@@ -142,7 +142,7 @@ error.
 
 ## 2. Versions and prerequisites
 
-The example targets the [shared baseline](../../AGENTS.md#shared-baseline) with the `oauth2_client_credentials`
+The example targets the [shared baseline](../../SKILL.md#shared-baseline) with the `oauth2_client_credentials`
 authorization profile. In addition, it was built and tested with these versions; how to treat them in a new data
 plane is described there:
 
@@ -387,7 +387,7 @@ and checks that a flow belongs to the requesting control plane; the TCK's token 
 `iss` and `aud`. The result is unchanged from the previous run on 2026-12-09. Failures are documented gaps,
 not filtered out. Causes marked *inferred* come from reading the code, because SDK 1.3.0 returns failed actions as an
 HTML error response without logging the cause. Classifications follow
-[AGENTS.md](../../AGENTS.md#recording-conformance-results).
+[conformance-and-evidence.md](../../references/conformance-and-evidence.md#recording-conformance-results).
 
 | Scenarios | Result | Classification | Cause |
 | --- | --- | --- | --- |
@@ -415,7 +415,7 @@ supplies the address. Even a passing suite would not by itself establish product
 
 ## 7. Failure handling
 
-The example follows the [failure reporting defaults](../../AGENTS.md#failure-reporting):
+The example follows the [failure reporting defaults](../../references/failure-reporting.md):
 
 - Invalid configuration fails startup with a message naming the property or environment variable.
 - Invalid signaling requests are rejected with HTTP 400, and requests that conflict with the stored flow with HTTP

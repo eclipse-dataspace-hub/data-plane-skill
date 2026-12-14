@@ -2,7 +2,7 @@
 
 This map relates the 28 data-plane scenarios of the pinned
 [DPS TCK `v1.3.3`](https://github.com/eclipse-dataspacetck/dps-tck/tree/v1.3.3) to the requirement IDs of the
-[requirements map](../docs/requirements-map.md). Use it to interpret the results of your own TCK run: which
+[requirements map](../references/requirements-map.md). Use it to interpret the results of your own TCK run: which
 obligations a passed scenario gives evidence for, what a failure can mean, and which obligations need other evidence.
 It is derived from the TCK source only and applies to every implementation. Update it together with an approved TCK
 baseline upgrade.
