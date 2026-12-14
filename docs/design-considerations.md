@@ -57,7 +57,8 @@ these points:
 
 The specification leaves the following open. None has a default in this repository; decide each based on the
 transfer at hand and the environment, ask where the instructions do not settle it, and record the decision and its
-reason in the implementation's documentation.
+reason in the implementation's development log (see
+[AGENTS.md](../AGENTS.md#documenting-steps-and-decisions)).
 
 - **Embedding.** A standalone service, or part of an existing application or platform? Which existing parts, such as
   authentication, persistence, configuration, logging or tests, does the data plane reuse?

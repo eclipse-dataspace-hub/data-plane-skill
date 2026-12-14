@@ -8,6 +8,26 @@ Eclipse Dataplane Signaling specification.
 It is not a control-plane implementation project. Control-plane functionality is provided by other projects, like
 [Eclipse Dataspace Components (EDC)](https://github.com/eclipse-edc).
 
+## Scope and responsibilities
+
+### In scope
+
+- Data-plane-side signaling behavior.
+- Integration with a concrete data-transfer backend.
+- Configuration and operational error reporting.
+- Tests and conformance evidence.
+- Development fixtures needed to exercise the data plane.
+
+### Out of scope
+
+- Production control-plane implementation.
+- Unrelated EDC functionality.
+- Unsupported protocol extensions.
+- Changes to upstream specifications or TCK expectations to accommodate implementation defects.
+
+A development simulator or fixture may stand in for a control plane, but must not be presented as a production
+implementation.
+
 ## Authoritative sources
 
 - Signaling specification: https://github.com/eclipse-dataplane-signaling/dataplane-signaling
@@ -49,6 +69,95 @@ and do not choose different ones on your own. Any SDK or component version must 
 baseline. An SDK or component without an example here, such as the Rust SDK, has no tested version: ask which version
 to use before implementing against it. Do not upgrade the versions pinned in the examples themselves without approval.
 
+## Repository navigation
+
+Current entry points:
+
+- `AGENTS.md`: agent instructions.
+- `README.md`: human-oriented introduction and repository overview.
+- `docs/requirements-map.md`: implementation-independent specification obligations and source links.
+- `docs/design-considerations.md`: the responsibilities every data plane covers, where they interact, and the
+  design decisions to make and record, without prescribing an architecture.
+- `examples/README.md`: the examples, the approach each demonstrates, and their pinned versions and status.
+- `examples/java-sdk/README.md`: the Java SDK example's architecture, commands, configuration, TCK execution, and
+  limitations.
+- `examples/java-sdk/docs/requirements-ledger.md`: the Java SDK example's SDK support, implementation, and evidence
+  tracking against the requirements map.
+- `examples/siglet-file-sharing/README.md`: Siglet example referencing the external file sharing app; integration
+  guide for a Siglet data path and a TCK run of the pinned Siglet image. Its ledger is
+  `examples/siglet-file-sharing/docs/requirements-ledger.md`.
+- `tck/README.md`: the shared Docker Compose setup for running the pinned TCK, and how to add it to an implementation.
+- `tck/scenario-map.md`: the pinned TCK scenarios mapped to requirement IDs, known TCK issues, and requirements the
+  TCK does not exercise.
+
+## Role of the examples
+
+The examples only demonstrate how an integration approach works. They are references to help you get started, not
+finished implementations, templates to deliver, or a base to extend as is:
+
+- Their data path is a synthetic backend or an existing application, not your transfer technology, and their
+  setups use development settings, such as plain HTTP by default and a mock OAuth server for the TCK.
+- They cover only a subset of roles, transfer types and options, and they are not conformant; their ledgers list the
+  gaps.
+- Their choices, such as the authorization profile, roles and design decisions, are not defaults for a new data
+  plane. Only their versions serve as defaults, as described in [Shared baseline](#shared-baseline).
+
+Build the data plane the task requires, derived from the task and the requirements map. Do not deliver an example, or
+an example with only the data path replaced, as the result. Where you reuse parts of an example, they become part of
+your implementation: check them against the requirements map, and close the gaps the example's ledger records instead
+of inheriting them.
+
+## Workflow for a new data plane
+
+When tasked with implementing a data plane for a given transfer technology, proceed in these steps. Each step names
+the section with the details.
+
+1. **Understand the task.** Read the description of the transfer technology and identify the roles (provider,
+   consumer), transfer types (push, pull), finite or non-finite data, the data source or sink, the authorization of
+   signaling and of the data path, and the target runtime and deployment. Ask about anything that is missing or
+   ambiguous before deciding on it.
+2. **Read the requirements.** Read the [requirements map](docs/requirements-map.md), including its open questions,
+   and the [design considerations](docs/design-considerations.md).
+3. **Choose the integration approach** and confirm the versions to use; see
+   [Choosing an integration approach](#choosing-an-integration-approach) and [Shared baseline](#shared-baseline).
+4. **Study the approach's example:** its README, ledger, tests and TCK setup, listed in
+   [examples/README.md](examples/README.md). Use it as a reference, not as the implementation; see
+   [Role of the examples](#role-of-the-examples).
+5. **Determine the coverage.** Check against the pinned SDK or component source which obligations it handles and
+   which the application owns, and start the implementation's ledger; see
+   [Implementation ledger structure](#implementation-ledger-structure).
+6. **Make the design decisions** listed in the design considerations, such as roles and transfer types, state
+   durability, exposure and TLS, and failure criteria.
+7. **Implement** the signaling integration, the data path, configuration, registration and failure reporting,
+   keeping signaling separate from the transfer technology; see [Implementation principles](#implementation-principles).
+8. **Test** the application-owned behavior and the data path with local tests.
+9. **Run the TCK** through the [shared setup](tck/README.md) and evaluate the result; see
+   [Conformance and evidence](#conformance-and-evidence).
+10. **Record the evidence:** the TCK result in the README, the statuses and the Conformance chapter in the ledger;
+    see [Recording conformance results](#recording-conformance-results).
+11. **Document the implementation** in its README: architecture, commands, configuration, deployment prerequisites
+    and limitations.
+12. **Hand off** as described in [Definition of done](#definition-of-done), reporting the conformance verdict and any
+    blockers.
+
+When a requirement is ambiguous, document the uncertainty and seek clarification instead of inventing protocol behavior.
+
+### Documenting steps and decisions
+
+Document every step taken and every decision made, so that a human can follow and review the process. Keep a
+development log and update it as you go, not only at the end. Where the implementation and its documentation, including
+the log, are placed may be given in your instructions; follow them. Without such instructions, place the log in
+`docs/development-log.md` of the implementation. For each step, record:
+
+- What was done and what it produced, with links to the files.
+- Decisions, with the alternatives considered and the rationale, for example the integration approach, versions,
+  supported roles and transfer types, and design decisions.
+- Questions asked and the answers received, and assumptions made where no answer was available.
+- Problems encountered, such as failing tests or TCK scenarios, and how they were resolved or why they remain open.
+
+Link the log from the implementation's README. The README and the ledger describe the resulting state; the log
+records how it was reached.
+
 ## Choosing an integration approach
 
 Every approach must meet the obligations in the [requirements map](docs/requirements-map.md) against the shared
@@ -73,8 +182,8 @@ obligations are then application-owned, and the examples serve only as illustrat
 [design considerations](docs/design-considerations.md) list the responsibilities such an implementation must cover.
 
 Before implementing, evaluate the approaches against the requirements of the transfer at hand and record the decision
-and its rationale in the implementation's documentation. If the requirements are insufficient to decide, ask for
-clarification rather than guessing. Consider in particular:
+and its rationale in the development log (see [Documenting steps and decisions](#documenting-steps-and-decisions)).
+If the requirements are insufficient to decide, ask for clarification rather than guessing. Consider in particular:
 
 - **Who moves the data.** Whether data is accessed through an existing, token-protected endpoint, or the data plane
   must actively send, retrieve, or transform data.
@@ -91,47 +200,6 @@ clarification rather than guessing. Consider in particular:
 Do not treat an example's scope as the limit of an approach: an example may cover a subset of what its SDK or
 component supports.
 
-
-## Scope and responsibilities
-
-### In scope
-
-- Data-plane-side signaling behavior.
-- Integration with a concrete data-transfer backend.
-- Configuration and operational error reporting.
-- Tests and conformance evidence.
-- Development fixtures needed to exercise the data plane.
-
-### Out of scope
-
-- Production control-plane implementation.
-- Unrelated EDC functionality.
-- Unsupported protocol extensions.
-- Changes to upstream specifications or TCK expectations to accommodate implementation defects.
-
-A development simulator or fixture may stand in for a control plane, but must not be presented as a production
-implementation.
-
-## Repository navigation
-
-Current entry points:
-
-- `AGENTS.md`: agent instructions.
-- `README.md`: human-oriented introduction and repository overview.
-- `examples/README.md`: the examples, the approach each demonstrates, and their pinned versions and status.
-- `examples/java-sdk/README.md`: the Java SDK example's architecture, commands, configuration, TCK execution, and
-  limitations.
-- `docs/requirements-map.md`: implementation-independent specification obligations and source links.
-- `docs/design-considerations.md`: the responsibilities every data plane covers, where they interact, and the
-  design decisions to make and record, without prescribing an architecture.
-- `examples/java-sdk/docs/requirements-ledger.md`: the Java SDK example's SDK support, implementation, and evidence
-  tracking against the requirements map.
-- `examples/siglet-file-sharing/README.md`: Siglet example referencing the external file sharing app; integration
-  guide for a Siglet data path and a TCK run of the pinned Siglet image. Its ledger is
-  `examples/siglet-file-sharing/docs/requirements-ledger.md`.
-- `tck/README.md`: the shared Docker Compose setup for running the pinned TCK, and how to add it to an implementation.
-- `tck/scenario-map.md`: the pinned TCK scenarios mapped to requirement IDs, known TCK issues, and requirements the
-  TCK does not exercise.
 
 ## Specification implementation guidance
 
@@ -299,19 +367,16 @@ defaults:
   an errored callback or a terminated flow, use it as well.
 - **No sensitive data:** never include credentials, tokens or transfer payloads in messages or logs.
 
-## Development workflow
+## Changing an existing implementation
 
-1. Choose the integration approach (see "Choosing an integration approach") and confirm the versions to use (see
-   "Shared baseline").
-2. Identify the relevant requirements in the pinned specification.
-3. Determine which requirements the SDK or component handles and which the application must implement.
-4. Inspect relevant code, tests, and existing implementation patterns, starting with the approach's example.
-5. Implement the smallest complete change.
-6. Add or update tests for affected application-owned behavior.
-7. Run the applicable build, tests, and conformance scenarios.
-8. Update directly affected documentation and requirement mappings.
+For a change to an existing data plane, such as an example or one built by following the workflow above:
 
-When a requirement is ambiguous, document the uncertainty and seek clarification instead of inventing protocol behavior.
+1. Identify the affected requirements and the ledger entries.
+2. Inspect the relevant code, tests and existing patterns, and the pinned SDK or component.
+3. Implement the smallest complete change, and add or update tests for affected application-owned behavior.
+4. Run the applicable build, tests and conformance scenarios.
+5. Update the directly affected documentation, the ledger and its Conformance chapter, and the development log, if
+   the implementation keeps one.
 
 ## Commands
 
@@ -379,7 +444,7 @@ A change is complete when:
 - Relevant normative requirements have been addressed.
 - The build and applicable tests succeed.
 - Applicable conformance scenarios succeed, or blockers are explicitly reported without claiming completion.
-- Directly affected documentation remains accurate.
+- Directly affected documentation remains accurate, and the development log records the steps and decisions.
 - No unrelated changes or sensitive data are included.
 
 In the final handoff, summarize the meaningful change and state any

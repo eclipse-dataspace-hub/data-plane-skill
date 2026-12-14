@@ -47,5 +47,8 @@ None of these are upgraded independently.
 3. Compare the integration approaches in [`AGENTS.md`](AGENTS.md#choosing-an-integration-approach).
 4. Explore the examples in [`examples/README.md`](examples/README.md).
 
+When building a data plane, an agent follows the [workflow](AGENTS.md#workflow-for-a-new-data-plane) in `AGENTS.md`
+and keeps a development log of its steps and decisions, so that you can follow and review the process.
+
 The examples are provided to illustrate the integration approaches and to help agents get started. They are not intended
 as production-ready implementations, and they may not cover all requirements.

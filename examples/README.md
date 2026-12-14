@@ -9,6 +9,10 @@ Each example demonstrates the integration around a data path, not the data path 
 uses a synthetic stand-in backend, and the Siglet example references an existing application. Replace the data path
 with the actual transfer technology. Each example documents the directions and roles it implements.
 
+The examples only demonstrate the integration approaches and help agents get started. They are not finished
+implementations and not conformant; do not deliver or extend one as is. See
+[Role of the examples](../AGENTS.md#role-of-the-examples).
+
 ## Examples
 
 Versions listed below are the ones each example was built and tested with. They are guidance for a new data plane;
