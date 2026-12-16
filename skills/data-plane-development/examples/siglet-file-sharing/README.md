@@ -5,7 +5,7 @@ This example shows the **pre-built signaling component** approach (see the
 [Siglet](https://github.com/eclipse-dataplane-core/siglet) implements Data Plane Signaling and issues access tokens.
 The application implements only the data path: an HTTP endpoint that verifies Siglet-issued tokens and serves data.
 The reference application is the [file sharing app](https://github.com/eclipse-dataspace-hub/file-sharing-app), deployed
-together with Siglet in [JAD](https://github.com/FraunhoferISST/dataspace-hub-jad/tree/feat/file-sharing-integration).
+together with Siglet in [JAD](https://github.com/eclipse-dataspace-hub/jad).
 
 **This directory contains no application code.** The code is maintained in the remote repositories below and is not
 copied here. The only local artifact is a [TCK environment](#conformance-execution-and-evidence) that runs the pinned,
@@ -15,20 +15,18 @@ commits; do not assume behavior of later versions.
 | Source | Pinned version | Role |
 | --- | --- | --- |
 | [Siglet](https://github.com/eclipse-dataplane-core/siglet/tree/v0.1.7) | `v0.1.7` (Rust SDK `dataplane-sdk` `0.1.3`) | Signaling endpoints, token issuance, consumer-side token cache and renewal. |
-| [file-sharing-app](https://github.com/eclipse-dataspace-hub/file-sharing-app/tree/ba11496c99b84f1afa7e8e38b6fa8a833621c551) | Commit `ba11496c99b84f1afa7e8e38b6fa8a833621c551` (no tags exist) | Provider data path: serves a file to the holder of a valid Siglet token. Java 25, Spring Boot 4.1.1. |
-| [JAD fork](https://github.com/FraunhoferISST/dataspace-hub-jad/tree/6b52f184ea0d685d831a84efd29f600567b6226c), branch `feat/file-sharing-integration` | Commit `6b52f184ea0d685d831a84efd29f600567b6226c` | Kubernetes deployment; configures Siglet's transfer type for the app. To be replaced by the upstream [JAD](https://github.com/eclipse-dataspace-hub/jad) once contributed. |
+| [file-sharing-app](https://github.com/eclipse-dataspace-hub/file-sharing-app/tree/0.0.1) | Tag `0.0.1` (commit `d4644f97441ca1d9991812b6cfd41ff2d9e42a35`) | Provider data path: serves a file to the holder of a valid Siglet token. Java 25, Spring Boot 4.1.1. |
+| [JAD](https://github.com/eclipse-dataspace-hub/jad/tree/f187c10c8e841e9803a154986950fb670b6824c3) | Commit `f187c10c8e841e9803a154986950fb670b6824c3` (no tags exist) | Kubernetes deployment; configures Siglet's transfer type for the app. |
 
-At the pinned commit, the JAD fork differs from upstream JAD only in Siglet's transfer-type configuration in
-[`platform-override-values.yaml`](https://github.com/FraunhoferISST/dataspace-hub-jad/blob/6b52f184ea0d685d831a84efd29f600567b6226c/platform-override-values.yaml#L46-L65).
+At the pinned commit, JAD configures Siglet's transfer type for the app in
+[`platform-override-values.yaml`](https://github.com/eclipse-dataspace-hub/jad/blob/f187c10c8e841e9803a154986950fb670b6824c3/platform-override-values.yaml#L46-L65).
 JAD deploys Siglet through the [Core Platform Distribution](https://github.com/eclipse-cfm/core-platform-distribution)
-Helm chart, whose release determines the deployed components and versions. Upstream JAD's `main` branch (checked at
-commit `026a40802b49fe4ca66f35af9447a7d7a477ffdb`, 2026-12-04) installs release `0.0.45`
-([e2e workflow](https://github.com/eclipse-dataspace-hub/jad/blob/026a40802b49fe4ca66f35af9447a7d7a477ffdb/.github/workflows/e2e-tests.yaml#L85-L94)).
+Helm chart, whose release determines the deployed components and versions. JAD installs release `0.0.48`
+([e2e workflow](https://github.com/eclipse-dataspace-hub/jad/blob/f187c10c8e841e9803a154986950fb670b6824c3/.github/workflows/e2e-tests.yaml#L85-L94)).
 That release deploys Siglet image `ghcr.io/eclipse-dataplane-core/siglet:0.1.7`
-([`values.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/values.yaml#L1006-L1008)),
+([`values.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.48/values.yaml#L1048-L1050)),
 which matches the `v0.1.7` pin. Its default `transferTypes` points at a placeholder endpoint with no claim mappings;
-the JAD fork's override replaces it. The fork itself is based on an older JAD that used release `0.0.31`, and will
-be updated to JAD `main`.
+JAD's override replaces it.
 
 ## When to choose this approach
 
@@ -97,12 +95,12 @@ Siglet sends no signaling requests itself, so it never obtains tokens for signal
 This is close to the receiver side of the
 [`oauth2_token_exchange`](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/authorization-profiles.md#oauth-2-token-exchange)
 authorization profile, in which a broker mints scoped JWTs that receivers verify by signature, `iss`, `aud`, `exp` and
-`scope`. In the Core Platform Distribution `0.0.45` deployed by JAD, Siglet's signaling JWKS is that of jwtlet
-([`siglet-config.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/templates/edc/siglet-config.yaml#L76-L79)),
+`scope`. In the Core Platform Distribution `0.0.48` deployed by JAD, Siglet's signaling JWKS is that of jwtlet
+([`siglet-config.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.48/templates/edc/siglet-config.yaml#L76-L79)),
 which the distribution wires as an RFC 8693 token-exchange service
-([`values.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/values.yaml#L72-L76)) and seeds
+([`values.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.48/values.yaml#L72-L76)) and seeds
 with a mapping to the `dplane-signaling` scope
-([`jwtlet-seed-job.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.45/templates/hooks/jwtlet-seed-job.yaml#L279-L284)).
+([`jwtlet-seed-job.yaml`](https://github.com/eclipse-cfm/core-platform-distribution/blob/v0.0.48/templates/hooks/jwtlet-seed-job.yaml#L279-L284)).
 Siglet `v0.1.7` does not, however, claim to implement that profile, and it differs from the profile's receiver
 validation: keys and issuer come from static configuration rather than a registered `authorization` object, the
 issuer check is optional, and requests are associated with `sub` as the participant context rather than with
@@ -122,9 +120,9 @@ and the [configuration reference](https://github.com/eclipse-dataplane-core/sigl
 Use the [HTTP profile](https://github.com/eclipse-dataplane-signaling/profiles/blob/cec9098523cdb1e955d848aa299e6b0d26bb57bb/specifications/profiles/http.md)
 URIs for the transfer type and `endpointType`.
 
-**File sharing app:** the JAD fork configures one `http-pull` transfer type with the app's
+**File sharing app:** JAD configures one `http-pull` transfer type with the app's
 `/api/dataplane/files` endpoint and two claim mappings in
-[`platform-override-values.yaml`](https://github.com/FraunhoferISST/dataspace-hub-jad/blob/6b52f184ea0d685d831a84efd29f600567b6226c/platform-override-values.yaml#L46-L65).
+[`platform-override-values.yaml`](https://github.com/eclipse-dataspace-hub/jad/blob/f187c10c8e841e9803a154986950fb670b6824c3/platform-override-values.yaml#L46-L65).
 The endpoint uses plain HTTP because JAD runs locally; the specification requires HTTPS.
 
 ### 2. Carry the data selection in token claims
@@ -150,10 +148,10 @@ Follow Siglet's
 verify tokens locally against Siglet's public JWKS, or use Siglet's verification endpoint if revoked tokens must be rejected before they expire.
 
 **File sharing app:**
-[`SigletJwtDecoder`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/main/java/org/eclipse/dataspace/filesharing/token/SigletJwtDecoder.java)
+[`SigletJwtDecoder`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/0.0.1/src/main/java/org/eclipse/dataspace/filesharing/token/SigletJwtDecoder.java)
 verifies locally with Nimbus, because Spring Security does not support Siglet's EdDSA keys. It checks the signature,
 `iss`, and the timestamps.
-[`SecurityConfig`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/main/java/org/eclipse/dataspace/filesharing/config/SecurityConfig.java)
+[`SecurityConfig`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/0.0.1/src/main/java/org/eclipse/dataspace/filesharing/config/SecurityConfig.java)
 applies this decoder only to `/api/dataplane/files`; the app's own file management API uses Keycloak tokens. Keep the
 two trust domains separate in the same way.
 
@@ -164,13 +162,13 @@ request itself should select nothing, such as through path or query parameters, 
 read other data. Which claims identify the data depends on the application and the use case.
 
 **File sharing app:**
-[`FileSharingController`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/main/java/org/eclipse/dataspace/filesharing/api/FileSharingController.java)
+[`FileSharingController`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/0.0.1/src/main/java/org/eclipse/dataspace/filesharing/api/FileSharingController.java)
 serves `GET /api/dataplane/files` without path or query parameters. It selects the file by the custom claims
 `participantContextId` and `fileId` and returns it with its content type, or HTTP 404 if no file matches. This
 selection is specific to the app and cannot be generalized.
-[`FileSharingApiIntegrationTest`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/test/java/org/eclipse/dataspace/filesharing/FileSharingApiIntegrationTest.java)
+[`FileSharingApiIntegrationTest`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/0.0.1/src/test/java/org/eclipse/dataspace/filesharing/FileSharingApiIntegrationTest.java)
 covers the claim-based selection with mocked tokens, and
-[`SecurityConfigurationIntegrationTest`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/src/test/java/org/eclipse/dataspace/filesharing/SecurityConfigurationIntegrationTest.java)
+[`SecurityConfigurationIntegrationTest`](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/0.0.1/src/test/java/org/eclipse/dataspace/filesharing/SecurityConfigurationIntegrationTest.java)
 the token checks with locally generated keys.
 
 ### 5. Consume on the other side
@@ -187,9 +185,9 @@ again only when the endpoint answers HTTP 401; see
 Follow the pinned remote documentation:
 
 - The file sharing app's
-  [README](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/ba11496c99b84f1afa7e8e38b6fa8a833621c551/README.md)
-  for building the image and deploying it with `kubectl apply -k k8s/`. The app requires MongoDB, Keycloak, and Siglet.
-- The [JAD README](https://github.com/FraunhoferISST/dataspace-hub-jad/blob/6b52f184ea0d685d831a84efd29f600567b6226c/README.md)
+  [README](https://github.com/eclipse-dataspace-hub/file-sharing-app/blob/0.0.1/README.md)
+  for building the image and deploying it with its Helm chart in `k8s/`. The app requires MongoDB, Keycloak, and Siglet.
+- The [JAD README](https://github.com/eclipse-dataspace-hub/jad/blob/f187c10c8e841e9803a154986950fb670b6824c3/README.md)
   for the Kubernetes environment with control plane and Siglet.
 - Siglet's [README](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/README.md) and
   [runtime reference](https://github.com/eclipse-dataplane-core/siglet/blob/v0.1.7/docs/siglet.md). In production,

@@ -43,7 +43,7 @@ Notes:
 | Aspect | Value |
 | --- | --- |
 | Approach | Pre-built signaling component; implement the data path only |
-| Location | Local documentation: [`siglet-file-sharing`](siglet-file-sharing/README.md); ledger: [`siglet-file-sharing/docs/requirements-ledger.md`](siglet-file-sharing/docs/requirements-ledger.md). Code is external: [file-sharing-app](https://github.com/eclipse-dataspace-hub/file-sharing-app) at commit `ba11496c99b84f1afa7e8e38b6fa8a833621c551`, deployed with [JAD (fork)](https://github.com/FraunhoferISST/dataspace-hub-jad/tree/feat/file-sharing-integration) at commit `6b52f184ea0d685d831a84efd29f600567b6226c` |
+| Location | Local documentation: [`siglet-file-sharing`](siglet-file-sharing/README.md); ledger: [`siglet-file-sharing/docs/requirements-ledger.md`](siglet-file-sharing/docs/requirements-ledger.md). Code is external: [file-sharing-app](https://github.com/eclipse-dataspace-hub/file-sharing-app) at tag `0.0.1`, deployed with [JAD](https://github.com/eclipse-dataspace-hub/jad) at commit `f187c10c8e841e9803a154986950fb670b6824c3` |
 | Component | [siglet](https://github.com/eclipse-dataplane-core/siglet), `v0.1.7` (Rust SDK `0.1.3`), image `ghcr.io/eclipse-dataplane-core/siglet:0.1.7` |
 | Toolchain | Siglet: published container images; file sharing app: Java 25, Spring Boot 4.1.1; deployment: Kubernetes (JAD) |
 | Signaling authorization | Siglet's own JWT scheme, close to the receiver side of the `oauth2_token_exchange` profile; not `oauth2_client_credentials` ([details](siglet-file-sharing/README.md#signaling-authorization)) |

@@ -11,7 +11,7 @@ both roles; requirements that concern only push are not applicable (DPS-HTTP-001
 requirements on detecting and reporting normal completion are not applicable (DPS-CON-002). Of the transfer profiles, it
 uses HTTP with Token Renewal, not Access Token Claims. Registration is handled outside Siglet, depending on the control
 plane used, so the requirements on registration messages and endpoints are not applicable. Pinned sources: Siglet
-`v0.1.7` (Rust SDK `dataplane-sdk` `0.1.3`) and file-sharing-app commit `ba11496c99b84f1afa7e8e38b6fa8a833621c551` (see
+`v0.1.7` (Rust SDK `dataplane-sdk` `0.1.3`) and file-sharing-app tag `0.0.1` (see
 the [examples index](../../README.md#siglet)). Entries are based on reading these sources and on the [TCK run](#tck-run)
 of the unmodified Siglet image, mapped to requirement IDs through the shared [scenario
 map](../../../tck/scenario-map.md). The [Conformance](#conformance) chapter at the end states whether the example
