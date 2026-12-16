@@ -1,0 +1,59 @@
+# Local, synthetic TCK environment for this example; not a production deployment.
+# Run with ./tck/run-tck.sh from examples/java-sdk. The shared TCK service is defined in ../../../tck/compose.yaml.
+name: dps-tck-java-sdk
+
+include:
+  - ../../../tck/compose.yaml
+
+services:
+  # The system under test, built from the shadow jar that run-tck.sh builds before starting Compose.
+  sut:
+    build:
+      context: ../build/libs
+      dockerfile_inline: |
+        FROM eclipse-temurin:21-jre
+        COPY Example-Java-SDK-Dataplane-all.jar /app/dataplane.jar
+        ENTRYPOINT ["java", "-jar", "/app/dataplane.jar"]
+    environment:
+      # Also the expected aud of incoming tokens and the client ID of the SUT's callback credentials in setup.sh.
+      DATAPLANE_ID: workshop-test-dataplane
+      # Reachable from the TCK container; plain HTTP for local development only.
+      DATAPLANE_TRANSFER_URL: http://sut:8888/api
+      # The OAuth server shares this container's network namespace, so loopback HTTP is accepted.
+      DATAPLANE_OAUTH2_JWKS_URI: http://localhost:8080/default/jwks
+      # Expected iss of the TCK's token: the mock server derives it from the URL the setup service requests it from.
+      DATAPLANE_OAUTH2_ISSUER: http://sut:8080/default
+      # Advertised in the SUT's own registration, which this environment does not use (no DATAPLANE_CONTROLPLANE_URL);
+      # required by the example's configuration. Synthetic values only.
+      DATAPLANE_OAUTH2_TOKEN_ENDPOINT: http://localhost:8080/default/token
+      DATAPLANE_OAUTH2_CLIENT_ID: workshop-test-dataplane
+      DATAPLANE_OAUTH2_CLIENT_SECRET: synthetic-local-secret
+      DATAPLANE_OAUTH2_ADVERTISED_JWKS_URI: http://localhost:8080/default/jwks
+    # Only for inspection with KEEP_TCK_ENV=1; the TCK itself uses the compose network.
+    ports:
+      - "127.0.0.1:${SUT_HOST_PORT:-8888}:8888"
+      - "127.0.0.1:${OAUTH_HOST_PORT:-8090}:8080"
+    networks:
+      - tck
+
+  oauth:
+    # Development fixture; accepts any client and issues tokens with sub = client_id.
+    image: ghcr.io/navikt/mock-oauth2-server:7.0.2
+    # Shares the SUT's network namespace: the SUT reaches it via loopback, so the example's rule that non-loopback
+    # OAuth URLs must use HTTPS stays unchanged. Other containers reach it as sut:8080.
+    network_mode: service:sut
+    depends_on:
+      - sut
+
+  setup:
+    # Reuses the pinned TCK image because it already provides sh and curl; runs as root to write the volume.
+    image: eclipsedataspacetck/dps-tck-runtime:1.3.3
+    user: root
+    entrypoint: ["sh", "/setup/setup.sh"]
+    volumes:
+      - ./setup.sh:/setup/setup.sh:ro
+      - tck-config:/etc/tck
+    depends_on:
+      - oauth
+    networks:
+      - tck

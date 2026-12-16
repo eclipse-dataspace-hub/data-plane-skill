@@ -1,0 +1,45 @@
+# Siglet v0.1.7 configuration for the local, synthetic TCK environment; not a production deployment.
+# Plain HTTP, in-memory storage, a dev-mode Vault with a synthetic root token, and a mock OAuth server.
+
+# In-memory storage for development; production uses postgres-vault.
+[storage_backend]
+type = "memory"
+
+[vault]
+url = "http://vault:8200"
+# Resolve did:web identifiers over HTTP: the TCK publishes its token-renewal client DID document on plain HTTP.
+use_http_resolution = true
+
+[vault.auth]
+type = "kubernetes_service_account"
+token = "synthetic-vault-root-token"
+
+# Signaling API (port 8081) secured with the oauth2_client_credentials profile. Siglet requires the JWT's
+# sub to equal the participant context id in the request path, aud = audience and scope to contain required_scope.
+[signaling_auth]
+mode = "enabled"
+jwks_url = "http://oauth:8080/default/jwks"
+audience = "siglet"
+required_scope = "dplane-signaling"
+
+# The token and management APIs are not part of the signaling specification and are not exercised by the TCK.
+[token_api_auth]
+mode = "disabled"
+
+[management_api_auth]
+mode = "disabled"
+
+[token]
+# Siglet's token refresh API (port 8082), advertised in the DataAddress; reachable from the TCK container.
+refresh_endpoint = "http://sut:8082/token"
+
+# Counterparty refresh endpoints in the TCK environment are plain HTTP.
+[token.refresh_endpoint_policy]
+allow_http = true
+
+# HTTP profile pull. The endpoint is a placeholder: the TCK does not fetch data from it.
+[[transfer_types]]
+transfer_type = "https://w3id.org/dspace-sig/profile/http-pull"
+endpoint_type = "https://w3id.org/dspace-sig/profile/http-pull"
+endpoint = "http://data-endpoint.invalid/api/dataplane/files"
+token_source = "provider"

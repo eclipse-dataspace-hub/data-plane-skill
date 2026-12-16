@@ -1,0 +1,35 @@
+# Shared DPS TCK service for local, synthetic conformance runs; not a production deployment.
+# Include this file from an implementation's compose file. The including file must define:
+#   - a one-shot service named `setup` that writes the run-specific TCK properties to
+#     /etc/tck/config.properties in the `tck-config` volume (mode 0644) and exits 0;
+#   - the system under test, attached to the `tck` network and reachable from the TCK container.
+# The TCK container joins the `tck` network as `tck` and receives callbacks at http://tck:8083.
+services:
+  tck:
+    image: eclipsedataspacetck/dps-tck-runtime:1.3.3
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      # Environment variables override the properties file, so only run-tck.sh selects the tests: the
+      # full data-plane suite by default, or the packages chosen with TCK_TEST_PACKAGES.
+      DATASPACETCK_TEST_PACKAGE: ${TCK_PACKAGE_SELECTION:-org.eclipse.dataspacetck.dps.verification.dataplane}
+      DATASPACETCK_DPS_LOCAL_CONNECTOR: "false"
+      DATASPACETCK_HOST: 0.0.0.0
+      DATASPACETCK_PORT: "8083"
+      DATASPACETCK_CALLBACK_ADDRESS: http://tck:8083
+      DATASPACETCK_ANSI: "false"
+      DATASPACETCK_DPS_DEFAULT_WAIT: ${TCK_WAIT:-15}
+      DATASPACETCK_DEBUG: ${TCK_DEBUG:-false}
+    volumes:
+      - tck-config:/etc/tck:ro
+    networks:
+      tck:
+        aliases:
+          - tck
+
+volumes:
+  tck-config: {}
+
+networks:
+  tck: {}

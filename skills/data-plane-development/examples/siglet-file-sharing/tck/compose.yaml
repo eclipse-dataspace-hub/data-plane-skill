@@ -1,0 +1,72 @@
+# Local, synthetic TCK environment for the pinned, unmodified Siglet image; not a production deployment.
+# Run with ./tck/run-tck.sh from examples/siglet-file-sharing. The shared TCK service is defined in
+# ../../../tck/compose.yaml. The file-sharing app is not part of this environment.
+name: dps-tck-siglet
+
+include:
+  - ../../../tck/compose.yaml
+
+services:
+  sut:
+    image: ghcr.io/eclipse-dataplane-core/siglet:0.1.7
+    environment:
+      SIGLET_CONFIG_FILE: /etc/siglet/siglet.toml
+      RUST_LOG: ${SIGLET_LOG:-info}
+    volumes:
+      - ./siglet.toml:/etc/siglet/siglet.toml:ro
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
+      oauth:
+        condition: service_started
+    # Only for inspection with KEEP_TCK_ENV=1; the TCK itself uses the compose network.
+    ports:
+      - "127.0.0.1:${SIGLET_SIGNALING_HOST_PORT:-8081}:8081"
+    networks:
+      - tck
+
+  vault:
+    # Development fixture: dev-mode Vault, in-memory, with a synthetic root token.
+    image: hashicorp/vault:2.2.2
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: synthetic-vault-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    cap_add:
+      - IPC_LOCK
+    networks:
+      - tck
+
+  vault-init:
+    # Reuses the pinned TCK image because it already provides sh and curl.
+    image: eclipsedataspacetck/dps-tck-runtime:1.3.3
+    entrypoint: ["sh", "/setup/vault-init.sh"]
+    volumes:
+      - ./vault-init.sh:/setup/vault-init.sh:ro
+    depends_on:
+      - vault
+    networks:
+      - tck
+
+  oauth:
+    # Development fixture; issues tokens for the TCK with the claims Siglet's signaling API requires.
+    image: ghcr.io/navikt/mock-oauth2-server:7.0.2
+    environment:
+      JSON_CONFIG: >-
+        {"tokenCallbacks":[{"issuerId":"default","tokenExpiry":3600,"requestMappings":[
+        {"requestParam":"client_id","match":"tck-participant",
+        "claims":{"sub":"tck-participant","aud":["siglet"],"scope":"dplane-signaling"}}]}]}
+    networks:
+      - tck
+
+  setup:
+    # Reuses the pinned TCK image because it already provides sh and curl; runs as root to write the volume.
+    image: eclipsedataspacetck/dps-tck-runtime:1.3.3
+    user: root
+    entrypoint: ["sh", "/setup/setup.sh"]
+    volumes:
+      - ./setup.sh:/setup/setup.sh:ro
+      - tck-config:/etc/tck
+    depends_on:
+      - sut
+    networks:
+      - tck
