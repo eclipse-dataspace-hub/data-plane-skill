@@ -83,6 +83,13 @@ and do not choose different ones on your own. Any SDK or component version must 
 baseline. An SDK or component without an example here, such as the Rust SDK, has no tested version: ask which version
 to use before implementing against it.
 
+The pinned versions of the specification, profiles, TCK, SDKs and components were the current ones when this skill
+was created, the latest releases where releases exist. Everything recorded here refers to these versions: the open
+questions of the requirements map, the known TCK issues, and the gaps, limitations and bugs recorded for the examples.
+Newer versions may have answered or fixed some of them, or introduced changes. Keep this in mind when the pinned
+versions are no longer the latest: report newer versions to the person instructing you rather than switching to them,
+and when a newer version is used, check whether a recorded question, issue or gap still applies before relying on it.
+
 ## Skill contents and working location
 
 Paths are relative to this skill's directory:

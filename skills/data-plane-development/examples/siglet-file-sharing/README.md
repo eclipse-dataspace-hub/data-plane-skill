@@ -259,8 +259,9 @@ Classifications follow
 | --- | --- | --- | --- |
 | `DP_P_HTTP_PULL` 01-01, 02-01, 02-02; `DP_C_HTTP_PULL` 01-01, 02-01 | Passed | | HTTP-profile DataAddress, token renewal and rejection of invalid renewals and addresses. |
 | `DP_P_PULL` 01-01, 01-02, 02-01; `DP_C_PULL` 01-01 | Passed | | Synchronous start, prepare, started notification, completion, termination, suspension and resumption. |
-| `DP_P_PULL` 02-02; `DP_C_PULL` 01-02, 02-01, 02-02 | Failed | SDK or component limitation | HTTP 500 on `/terminate` or `/suspend` when the flow has no stored token: after a suspension already revoked it, or on the consumer after a started notification without DataAddress. Siglet reports `Failed to remove token: Token not found`. |
-| `DP_C_PULL` 03-01 | Failed | SDK or component limitation | Expects a COMPLETED callback; Siglet sends no callbacks. |
+| `DP_P_PULL` 02-02 | Failed | SDK or component limitation | HTTP 500 on `/terminate` of a suspended flow: suspend already revoked the token, and terminate fails when it finds none (`Failed to remove token: Token not found`). |
+| `DP_C_PULL` 01-02, 02-01, 02-02 | Failed | TCK/specification conflict | The started notification carries no DataAddress ([known TCK issue 2](../../tck/scenario-map.md#known-tck-issues)), so no token is stored, and the following `/suspend` or `/terminate` fails with HTTP 500. `DP_C_PULL` 02-02 would fail at the terminate of the suspended flow even with a stored token. |
+| `DP_C_PULL` 03-01 | Failed | Unsupported optional feature | Expects the consumer to report completion of finite data with a COMPLETED callback; Siglet supports non-finite data only and sends no callbacks. |
 | `DP_P_PULL` 04-01; `DP_C_PULL` 04-01 | Failed | Unsupported optional feature | Expect asynchronous start or prepare (HTTP 202 and a callback); Siglet completes them synchronously. |
 | `DP_P_PUSH` (6), `DP_C_PUSH` (6) | Failed | Unsupported optional feature | HTTP 500 `Data flow handler cannot handle this flow`: Siglet supports no push transfer type. |
 
@@ -287,13 +288,19 @@ These findings come from reading the pinned sources and, where noted, from the
 
 - **No transfer reporting.** Siglet does not call the control plane's callback endpoints (confirmed by
   `DP_C_PULL` 03-01). The data path cannot report completion or errors, so a flow stays STARTED until a control plane
-  terminates it. This suits data without a defined end, or transfers whose end the consumer decides.
+  terminates it. Siglet therefore supports non-finite data only, such as ongoing API access whose end the consumer
+  decides by terminating the flow through its control plane.
 - **Own signaling authorization scheme.** Siglet uses its own JWT scheme rather than one of the authorization
   profiles; see [Signaling authorization](#signaling-authorization). The TCK run passes with signaling authorization
   enabled, but the TCK does not test authorization.
 - **Suspension and resumption.** `/suspend` revokes the token. `/resume` uses the Rust SDK's default handler, which
-  returns STARTED without a new DataAddress, so the consumer appears to have no valid token afterwards. A `/terminate`
-  or second revocation after the token is gone fails with HTTP 500 (TCK run).
+  returns STARTED without a new DataAddress, so the consumer appears to have no valid token afterwards. Any
+  `/terminate` or `/suspend` while no token is stored fails with HTTP 500, so terminating a suspended flow always
+  fails (TCK run).
+- **Received endpoints not checked.** Rejecting a received `endpoint` that does not use HTTPS (DPS-HTTP-004) is the
+  consumer application's task: Siglet does not claim support for the HTTP profile and passes the DataAddress on
+  unchecked, checking only `refreshEndpoint` unless `allow_http` is set. The example contains no consumer
+  application, so this requirement is not met; an application built on Siglet must implement the check.
 - **HTTPS left to the deployment.** Siglet serves its signaling API and refresh endpoint over plain HTTP and issues
   the configured endpoint URLs without checking their scheme; the example's TCK and JAD setups use plain HTTP. A
   deployment must terminate TLS, for example at an ingress, for Siglet and the data path, configure the public
@@ -301,6 +308,12 @@ These findings come from reading the pinned sources and, where noted, from the
   leave `allow_http` unset.
 - **Audience not checked.** The file sharing app does not check `aud`, which Siglet's guidance recommends. It also
   loads the JWKS on every request instead of caching it.
+- **Revoked tokens accepted.** The file sharing app verifies tokens locally, so a token that Siglet revoked on
+  suspend or terminate stays usable until it expires. Data paths that must stop access immediately verify tokens
+  through Siglet's verification endpoint.
+- **No Access Token Claims profile.** Siglet's tokens use their own claim set rather than the optional Access Token
+  Claims profile: they lack `dataFlowId`, name the provider as `aud`, and do not follow RFC 9068. Claim mappings can
+  add claims such as `dataFlowId`.
 - **Missing `fileId`.** The `fileId` claim mapping is optional. Without the metadata entry, `/start` succeeds, but
   the endpoint returns HTTP 404.
 - **Baseline compatibility.** Against the pinned TCK `v1.3.3`, Siglet passes 9 of 28 scenarios, including all

@@ -72,6 +72,11 @@ what a status means:
   types (push, pull), provided it advertises only those it supports (DPS-HTTP-001 for the HTTP profile). Requirements,
   or parts of them, that concern only a role or transfer type it does not support are not applicable and are not
   gaps. State the supported scope in the ledger.
+- **Finite and non-finite data:** a data plane may support only finite or only non-finite data, as its transfer
+  technology requires. Non-finite data, such as ongoing API access or an event stream, has no normal end: the flow
+  lasts until it is terminated. For a data plane that supports only non-finite data, requirements, or parts of them,
+  on detecting and reporting normal completion are not applicable, while receiving completion signaled by the control
+  plane still applies. State the supported kind of data in the ledger.
 - **Requirements the deployment can meet:** transport security of the endpoints a data plane serves and advertises,
   such as HTTPS for the signaling API (DPS-MSG-001) and for the data API (DPS-HTTP-003), may be provided by deployment
   and configuration, for example by TLS termination at an ingress or reverse proxy with the public `https://` URLs
