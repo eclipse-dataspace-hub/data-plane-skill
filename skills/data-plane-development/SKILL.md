@@ -139,28 +139,37 @@ of inheriting them.
 
 ## Workflow for a new data plane
 
-When tasked with implementing a data plane for a given transfer technology, proceed in these steps. Each step names
-the section with the details.
+When tasked with implementing a data plane for a given transfer technology, proceed in these steps. For a change to
+an existing data plane, follow [Changing an existing implementation](#changing-an-existing-implementation) instead;
+for an assessment only, [Assessing an existing data plane](#assessing-an-existing-data-plane).
+Each step names the section with the details. Read the references as the steps need them, not all up front.
 
 1. **Understand the task.** Read the description of the transfer technology and identify the roles (provider,
    consumer), transfer types (push, pull), finite or non-finite data, the data source or sink, the authorization of
-   signaling and of the data path, and the target runtime and deployment. Ask about anything that is missing or
-   ambiguous before deciding on it.
-2. **Read the requirements.** Read the [requirements map](references/requirements-map.md), including its open
-   questions, and the [design considerations](references/design-considerations.md).
-3. **Choose the integration approach** and confirm the versions to use; see
+   signaling and of the data path, registration, and the target runtime and deployment. Ask about anything that is
+   missing or ambiguous before deciding on it.
+2. **Choose the integration approach** and confirm the versions to use; see
    [Choosing an integration approach](#choosing-an-integration-approach) and [Shared baseline](#shared-baseline).
-4. **Study the approach's example:** its README, ledger, tests and TCK setup, listed in
-   [examples/README.md](examples/README.md). Use it as a reference, not as the implementation; see
-   [Role of the examples](#role-of-the-examples).
-5. **Identify the selected profiles:** the exact transfer profiles, the optional profiles they reference that are
+3. **Identify the selected profiles:** the exact transfer profiles, the optional profiles they reference that are
    used, and the authorization profile or the scheme used instead, each with its pinned source. For every profile
    the requirements map does not cover, derive its obligations from that source and add them to the ledger; until
    this is done, record the profile's coverage as unverified; see
    [Selected profiles](references/implementation-ledger.md#selected-profiles).
-6. **Determine the coverage.** Check against the pinned SDK or component source which obligations it handles and
-   which the application owns, and start the implementation's ledger; see
-   [implementation ledger](references/implementation-ledger.md).
+4. **Read the relevant requirements.** In the [requirements map](references/requirements-map.md), read its
+   introduction and sections 1 to 6 and 9, which concern every data plane, focusing on the entries for the selected
+   roles and transfer types; section 7 for the registration used, with 7.4 only for `oauth2_client_credentials`; the
+   parts of section 8 for the selected HTTP profiles; and the open questions in section 10 that these entries name.
+   Read the [design considerations](references/design-considerations.md).
+5. **Study the relevant example**, if there is one, listed in [examples/README.md](examples/README.md): for the Java
+   SDK or Siglet, its example; for the Rust SDK, the Java SDK example for the structure of the integration only; for an
+   implementation without an SDK or component, none. Start with its README and consult its ledger, tests and TCK
+   setup for the requirements at hand. Use it as a reference, not as the implementation; see
+   [Role of the examples](#role-of-the-examples).
+6. **Determine the coverage** and start the implementation's ledger; see
+   [implementation ledger](references/implementation-ledger.md). Check against the pinned SDK or component source
+   which obligations it handles and which the application owns. The ledger lists every requirement of the map, so go
+   through all its entries here, including those not read in step 4, and mark each one not applicable only with a
+   rationale.
 7. **Make the design decisions** listed in the design considerations, such as roles and transfer types, state
    durability, exposure and TLS, and failure criteria.
 8. **Implement** the signaling integration, the data path, configuration, registration and failure reporting,
@@ -270,6 +279,28 @@ For a change to an existing data plane, such as one built by following the workf
 4. Run the applicable build, tests and conformance scenarios.
 5. Update the directly affected documentation, the ledger and its Conformance chapter, and the development log, if
    the implementation keeps one.
+
+## Assessing an existing data plane
+
+When asked only to assess the conformance of an existing data plane or Dataplane Signaling endpoint, work read-only:
+do not modify the target, and do not create a ledger, log or other documentation in its project unless asked.
+
+1. **Establish the baseline and scope.** Confirm the specification, profiles and TCK versions to assess against,
+   normally the [shared baseline](#shared-baseline), and identify the roles, transfer types, kind of data,
+   registration and [selected profiles](references/implementation-ledger.md#selected-profiles) the target supports
+   or claims. Ask if the scope is unclear.
+2. **Read the relevant requirements** as in step 4 of the [workflow](#workflow-for-a-new-data-plane).
+3. **Inspect the implementation and the available evidence:** its code, configuration, the pinned SDK or component it
+   uses, its tests, an existing ledger and recorded TCK results. Run the build, tests or the
+   [TCK](tck/README.md), for example against a running endpoint as described in its section on a SUT outside Compose,
+   only if asked or agreed, and only from outside the target's project.
+4. **Classify each applicable requirement** following
+   [implementation-ledger.md](references/implementation-ledger.md): separate known gaps, where the implementation
+   is missing or contradicts the obligation, from missing evidence, where it may be met but nothing verifies it, and
+   from open specification questions. Do not count missing evidence as a gap, or a passing TCK count as conformance.
+5. **Report a scoped verdict** in the handoff: the baseline and scope assessed, the verdict as defined in the
+   [Conformance chapter](references/implementation-ledger.md#conformance-chapter) rules, the gaps, the missing
+   evidence, the open questions, and what was not assessed, such as unmapped profiles or code that was not available.
 
 ## Commands
 
