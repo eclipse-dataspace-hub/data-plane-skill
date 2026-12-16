@@ -5,9 +5,11 @@ map](../../../references/requirements-map.md). Requirement IDs, obligations, and
 only tracks component support, the data path's share, and evidence.
 
 Baseline: signaling `v1.0-RC4`, TCK `v1.3.3`, profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` (see the
-[shared baseline](../../../SKILL.md#shared-baseline)). Signaling authorization uses Siglet's own scheme, not an
-authorization profile (see [Authorization profiles](#authorization-profiles)). Siglet supports the pull transfer type in
-both roles; requirements that concern only push are not applicable (DPS-HTTP-001). It supports non-finite data only, so
+[shared baseline](../../../SKILL.md#shared-baseline)). Selected profiles: the HTTP transfer profile for `http-pull`
+with Token Renewal, both mapped in section 8 of the requirements map; Access Token Claims is not selected. Signaling
+authorization uses Siglet's own scheme, not an authorization profile, so no profile obligations are derived (see
+[Authorization profiles](#authorization-profiles)). Siglet supports the pull transfer type in both roles; requirements
+whose applicability in the map is limited to push are not applicable. It supports non-finite data only, so
 requirements on detecting and reporting normal completion are not applicable (DPS-CON-002). Of the transfer profiles, it
 uses HTTP with Token Renewal, not Access Token Claims. Registration is handled outside Siglet, depending on the control
 plane used, so the requirements on registration messages and endpoints are not applicable. Pinned sources: Siglet
@@ -710,7 +712,7 @@ The DPS-OAUTH-* entries of the requirements map apply only to implementations th
 JWT scheme, close to the receiver side of the `oauth2_token_exchange` profile but without claiming it; see
 [Signaling authorization](../README.md#signaling-authorization). The DPS-OAUTH-* entries below are therefore not
 applicable; they note Siglet's comparable behavior. The `oauth2_token_exchange` profile is not mapped in the
-requirements map, so no entries track it. Observations for Siglet's scheme:
+requirements map; as Siglet does not claim it, no obligations are derived for it. Observations for Siglet's scheme:
 
 - Signaling JWTs are verified against a statically configured JWKS; `aud` must equal the configured audience, `scope`
   must contain `dplane-signaling`, `sub` must equal the participant context ID in the path, and `iss` is checked only
@@ -1091,13 +1093,13 @@ The ledger entries give each status and name the parts not covered. `DP_C_HTTP_P
 
 **Verdict: not conformant** against signaling `v1.0-RC4` and profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb`
 with the HTTP transfer profile and Token Renewal; Access Token Claims is not selected, and signaling authorization uses
-Siglet's own scheme. Siglet supports the pull transfer type in both roles; requirements that concern only push are not
-applicable (DPS-HTTP-001). It supports non-finite data only, so requirements on detecting and reporting normal
-completion are not applicable (DPS-CON-002). Registration is handled outside Siglet, depending on the control plane
-used, so the requirements on registration messages and endpoints are not applicable. The chapter summarizes the ledger
-above following the rule in [implementation-ledger.md](../../../references/implementation-ledger.md). MAY requirements,
-SHOULD requirements that are followed or not followed for a stated reason, and requirements that are not applicable or
-verified are not listed.
+Siglet's own scheme, so no profile obligations are derived. Siglet supports the pull transfer type in both roles;
+requirements whose applicability in the map is limited to push are not applicable. It supports non-finite data only,
+so requirements on detecting and reporting normal completion are not applicable (DPS-CON-002). Registration is
+handled outside Siglet, depending on the control plane used, so the requirements on registration messages and
+endpoints are not applicable. The chapter summarizes the ledger above following the rule in
+[implementation-ledger.md](../../../references/implementation-ledger.md). MAY requirements, SHOULD requirements that
+are followed or not followed for a stated reason, and requirements that are not applicable or verified are not listed.
 
 Main gaps:
 

@@ -16,7 +16,9 @@ The baseline also pins profiles commit
 and maps two optional parts of it: the `oauth2_client_credentials` authorization profile in section 7.4, and the HTTP
 transfer profile with the Token Renewal and Access Token Claims profiles in section 8. Both sections apply only to
 implementations that select those profiles. The rest of the profiles inventory, including the `oauth2_token_exchange`
-authorization profile and the rules for authoring transfer profiles, remains unmapped.
+authorization profile and the rules for authoring transfer profiles, remains unmapped. An implementation that selects
+an unmapped profile derives that profile's obligations from its pinned source in its own ledger; the absence of
+entries here is not evidence that such a profile has no obligations.
 
 Coverage includes the full supplied signaling document: concepts, states, messaging, incoming data-plane endpoints,
 outgoing control-plane calls, and registration. Local referenced schemas were inspected as well. Referenced DSP
@@ -30,9 +32,11 @@ profiles, authorization profiles, or a backend wire protocol.
 - **Contract** denotes a declared endpoint, message field, state meaning, or protocol rule without an uppercase term.
 - **Schema** denotes a machine-readable constraint. Schema validation alone does not establish semantic compliance.
 - **Note** denotes explanatory or lowercase recommendation text, not an additional uppercase MUST or SHOULD.
-- Applicability is conditional on role, transfer type, or optional feature where indicated. An implementation that
-  excludes an applicable obligation records the exclusion in its ledger; exclusion does not waive the obligation
-  (see Q-06).
+- Applicability is conditional on role, transfer type, or optional feature where indicated. An entry whose
+  applicability is limited to a role, transfer type, or optional feature does not apply to an implementation without
+  it. Entries that apply to all implementations, such as DPS-STM-001, are not narrowed by the implementation's
+  supported scope; where that is disputed, see Q-06. An implementation that excludes an applicable obligation records
+  the exclusion in its ledger; exclusion does not waive the obligation.
 - Suggested checks are **local test ideas**, not prescribed test cases, existing tests, TCK mappings, test results, or
   extra requirements. How behavior not covered by the TCK is verified depends on the transfer technology and the
   implementation, and is recorded in the implementation's ledger (see
@@ -365,8 +369,8 @@ reads it as the `authorization` value of the DataAddress (Q-09).
 
 Support for the Access Token Claims profile is optional. It defines the claims of the access token in the DataAddress
 as an information model with JWT and opaque-token bindings. The HTTP profile adds that, when the token follows this
-profile, its `aud` SHOULD be the DataAddress `endpoint` or a URL that `endpoint` starts with
-([HTTP access token][p-http-token]).
+profile, its `aud` SHOULD be the DataAddress `endpoint` or "a URL of which `endpoint` is a prefix", that is, a URL that
+starts with `endpoint` ([HTTP access token][p-http-token]). This wording may be reversed from its intent (Q-12).
 
 | ID | Source | Basis | Obligation or constraint | Applicability | Suggested check |
 | --- | --- | --- | --- | --- | --- |
@@ -410,12 +414,13 @@ clarification before encoding disputed behavior. Keep the original source refere
 | Q-03 | DPS-REG-002/003/007/008 | Registration prose makes authorization optional; both schemas require it. Prose requires authorization `type`; its schema does not. Prose requires one or more profiles/registration labels, but schemas lack `minItems`. Resolve these prose/schema differences explicitly rather than treating schema validation as a complete registration contract. |
 | Q-04 | Section 4.2 schema notes, section 8, DPS-EXT-001 through DPS-EXT-007, DPS-REG-003/007 | Local schema references under `w3id.org/dspace-sig/v1.0` currently redirect to published `HEAD` resources, although inspected content matches the RC4 local dependencies. RC4 profile links use `HEAD`; the baseline pins profiles commit `cec9098523cdb1e955d848aa299e6b0d26bb57bb` instead (sections 7.4 and 8). The pinned profiles in turn link to the signaling specification's `HEAD` version and publish their schemas under `w3id.org/dspace-sig/profile`, which are not pinned either. DSP schema references are external; inspected DSP schemas use draft 2019-09 while signaling uses draft-07. Other reproducible resolution/validator work remains unresolved; do not silently update the baseline. |
 | Q-05 | All incoming API/client integrations | This document does not prescribe specific 400/404/409 codes, a universal HTTP error-body schema, duplicate prepare behavior, responses to terminate or completed on an already terminal flow, replay/idempotency policy, unsupported-profile details, retry/backoff, callback delivery guarantees, or registration deletion effects on active flows. Define necessary local behavior separately, consistent with normative states and endpoint contracts, and check additional profile/TCK constraints before making conformance claims. |
-| Q-06 | State, role, and profile applicability | All states/transitions MUST be supported, but endpoint roles differ and the text does not provide a full role/profile conformance matrix. Select the implementation's roles/profiles explicitly and review exclusions; do not infer that a narrow implementation is automatically fully conformant. |
+| Q-06 | DPS-STM-001, state, role, and profile applicability | All states and transitions MUST be supported (DPS-STM-001) and the state diagram is role-independent, but endpoint roles differ (section 5) and the text provides no role/profile conformance matrix. Whether an implementation supporting only some roles or transfer types must support states and transitions that occur only in the unsupported ones, for example PREPARING and PREPARED, which only the consumer reaches, in a provider-only data plane, is not stated. The HTTP profile's rule to advertise only supported directions (DPS-HTTP-001) constrains registration; it does not settle whether a role-independent obligation applies. Entries whose applicability is limited to a role or transfer type are not applicable to an implementation without it; record a disputed role-independent obligation as unresolved with this question rather than as not applicable, and do not infer that a narrow implementation is fully conformant. |
 | Q-07 | DPS-CB-005/006/007, section 8.1 | The signaling specification requires wire protocol specifications to define what constitutes abnormal termination, which determines when `errored` is sent. The pinned [HTTP profile][p-http] defines no abnormal termination. Implementations using it must define and document their own criteria for non-recoverable errors; do not present them as profile requirements. |
 | Q-08 | DPS-HTTP-006/010, DPS-TR-011 | The HTTP profile prose lets a DataAddress carry Token Renewal properties and requires receivers to ignore unknown properties, but its schema restricts endpoint property names to `authorization`, `authType`, and `contentType`, so a renewable or extended address fails it. `contentType` appears only in the HTTP schema and is not defined in the prose; the Token Renewal schema does not allow it. Follow the prose when accepting addresses; do not reject an address on the property-name restriction alone. |
 | Q-09 | Section 8.2, DPS-TR-001/002 | Token Renewal refers to an `accessToken` returned in the DataAddress but defines no such property; the token the HTTP profile defines is the `authorization` value, which the profile's own example uses. Working reading: `accessToken` means the `authorization` value. |
 | Q-10 | DPS-TR-004/007/009, DPS-ATC-003 | Token Renewal explicitly binds the refresh token to the requesting participant's DCP DID, while the signaling messages only carry `counterPartyId` (DPS-MSG-005), defined as the counterparty's DSP participant ID with no DID format. How the provider determines the identity to bind, and which identity the client uses as `iss` and `sub`, is not specified. Working interpretation, not stated by either specification: when DCP is used, the bound identity is the counterparty's DID, which is then expected to be the `counterPartyId`; when DCP is not used, the DSP `counterPartyId` can serve as the bound identity, although the profile's DID-based validation then does not apply as written. Document the mapping an implementation uses. |
 | Q-11 | DPS-MSG-002, DPS-REG-006 | The data-plane registration `endpoint` is described only as "the data plane signaling endpoint", while the control-plane registration `endpoint` is explicitly "the base URL" for callbacks, and all endpoint paths, such as `/dataflows/prepare`, are relative to a base URL. Whether a data plane registers its base URL or the URL of its `/dataflows` resource is not stated. The non-normative example `https://example.com/signaling` suggests a base URL but is not conclusive. Document which form an implementation registers, and check what the control plane it is used with expects. |
+| Q-12 | Section 8.3, DPS-ATC-003/004 | The HTTP profile says the `aud` of an Access Token Claims token SHOULD be the DataAddress `endpoint` "or a URL of which `endpoint` is a prefix", so literally a URL that starts with `endpoint`, such as a path below it. The stated purpose, that the receiving application can verify the token was issued for the API it exposes, may rather suggest the reverse, a URL that is a prefix of `endpoint`, such as the API's base URL. Follow the literal wording and do not reverse it silently. An issuing party that sets `aud` to exactly `endpoint` satisfies both readings. A receiving application that accepts other values documents the rule it applies. |
 
 ### Deliberate scope exclusions
 

@@ -72,8 +72,11 @@ Authorization profiles are optional: the profiles document says implementations 
 that they must. The authorization profile is therefore chosen per implementation and recorded with its example in
 [examples/README.md](examples/README.md). The Java SDK example uses `oauth2_client_credentials`, a commonly used
 profile, which is also the profile mapped in the requirements map. Other implementations may use another profile or
-a component-specific scheme; they do not need to satisfy `oauth2_client_credentials` in addition. The pinned TCK
-contains no authorization-profile scenarios: it sends one configured `Authorization` header to the data plane.
+a component-specific scheme; they do not need to satisfy `oauth2_client_credentials` in addition. The requirements
+map covers only the profiles it names; the obligations of any other selected profile, such as `oauth2_token_exchange`,
+must be derived from its pinned source as described in
+[Selected profiles](references/implementation-ledger.md#selected-profiles). The pinned TCK contains no
+authorization-profile scenarios: it sends one configured `Authorization` header to the data plane.
 
 The SDK or component version, implementation language, and toolchain are specific to each integration approach. The
 versions in [examples/README.md](examples/README.md) and the example READMEs are the ones the examples were built and
@@ -150,21 +153,26 @@ the section with the details.
 4. **Study the approach's example:** its README, ledger, tests and TCK setup, listed in
    [examples/README.md](examples/README.md). Use it as a reference, not as the implementation; see
    [Role of the examples](#role-of-the-examples).
-5. **Determine the coverage.** Check against the pinned SDK or component source which obligations it handles and
+5. **Identify the selected profiles:** the exact transfer profiles, the optional profiles they reference that are
+   used, and the authorization profile or the scheme used instead, each with its pinned source. For every profile
+   the requirements map does not cover, derive its obligations from that source and add them to the ledger; until
+   this is done, record the profile's coverage as unverified; see
+   [Selected profiles](references/implementation-ledger.md#selected-profiles).
+6. **Determine the coverage.** Check against the pinned SDK or component source which obligations it handles and
    which the application owns, and start the implementation's ledger; see
    [implementation ledger](references/implementation-ledger.md).
-6. **Make the design decisions** listed in the design considerations, such as roles and transfer types, state
+7. **Make the design decisions** listed in the design considerations, such as roles and transfer types, state
    durability, exposure and TLS, and failure criteria.
-7. **Implement** the signaling integration, the data path, configuration, registration and failure reporting,
+8. **Implement** the signaling integration, the data path, configuration, registration and failure reporting,
    keeping signaling separate from the transfer technology; see [Implementation principles](#implementation-principles).
-8. **Test** the application-owned behavior and the data path with local tests.
-9. **Run the TCK** through the [shared setup](tck/README.md) and evaluate the result; see
-   [Conformance and evidence](references/conformance-and-evidence.md).
-10. **Record the evidence:** the TCK result in the README, the statuses and the Conformance chapter in the ledger;
+9. **Test** the application-owned behavior and the data path with local tests.
+10. **Run the TCK** through the [shared setup](tck/README.md) and evaluate the result; see
+    [Conformance and evidence](references/conformance-and-evidence.md).
+11. **Record the evidence:** the TCK result in the README, the statuses and the Conformance chapter in the ledger;
     see [Recording conformance results](references/conformance-and-evidence.md#recording-conformance-results).
-11. **Document the implementation** in its README: architecture, commands, configuration, deployment prerequisites
+12. **Document the implementation** in its README: architecture, commands, configuration, deployment prerequisites
     and limitations.
-12. **Hand off** as described in [Definition of done](#definition-of-done), reporting the conformance verdict and any
+13. **Hand off** as described in [Definition of done](#definition-of-done), reporting the conformance verdict and any
     blockers.
 
 When a requirement is ambiguous, document the uncertainty and seek clarification instead of inventing protocol behavior.

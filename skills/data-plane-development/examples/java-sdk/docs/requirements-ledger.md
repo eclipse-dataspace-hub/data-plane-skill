@@ -7,6 +7,10 @@ defined there; this file only tracks how this example addresses them.
 Baseline: signaling `v1.0-RC4`, Java SDK `v1.3.0`, TCK `v1.3.3`, profiles commit
 `cec9098523cdb1e955d848aa299e6b0d26bb57bb` with `oauth2_client_credentials` and the HTTP transfer profile (see the
 [shared baseline](../../../SKILL.md#shared-baseline) and the [examples index](../../README.md#java-sdk)).
+Selected profiles: the HTTP transfer profile for `http-push` and `http-pull`, without the optional Token Renewal and
+Access Token Claims profiles, and the `oauth2_client_credentials` authorization profile. All are mapped in the
+requirements map (sections 8 and 7.4), so no obligations are derived (see
+[Selected profiles](../../../references/implementation-ledger.md#selected-profiles)).
 Every requirement of the map has an entry below, with SDK support checked against the pinned SDK source. TCK
 evidence is mapped to requirement IDs through the shared [scenario map](../../../tck/scenario-map.md); see
 [TCK evidence by requirement](#tck-evidence-by-requirement). The [Conformance](#conformance) chapter at the end
@@ -985,7 +989,8 @@ each status and name the parts not covered.
 Obligations are defined in section 7.4 of the [requirements map](../../../references/requirements-map.md); the
 obligation notes below restate them only as context for this example's findings. DPS-OAUTH-002 records a schema
 limitation rather than an obligation of its own; the required fields it refers to are tracked under DPS-OAUTH-001.
-Profile rules outside the map remain unmapped; the TCK does not test authorization profiles. Relevant SDK reference:
+Section 7.4 covers the profile's data-plane obligations, so no further obligations are derived; the TCK does not
+test authorization profiles. Relevant SDK reference:
 [`Oauth2ClientCredentialsAuthorization`,
 v1.3.0](https://github.com/eclipse-dataplane-core/dataplane-sdk-java/blob/v1.3.0/dataplane-sdk-core/src/main/java/org/eclipse/dataplane/domain/registration/Oauth2ClientCredentialsAuthorization.java).
 All entries have at most partial local evidence and no TCK evidence.
